@@ -1,0 +1,135 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using TSQR.Common.Errors;
+using TSQR.Common.Interactors;
+using TSQR.Common.Results;
+using TSQR.Support.Application.Commands;
+using TSQR.Support.Application.Queries;
+using TSQR.Support.WebApi.Controllers.Dtos;
+
+namespace TSQR.Support.WebApi.Controllers;
+
+[ApiController]
+[Route("api/apps")]
+[AllowAnonymous]
+public sealed class AppsController(IInteractor<ListAppsQuery, IReadOnlyList<AppDto>> list) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IReadOnlyList<AppDto>> List(CancellationToken ct)
+        => await list.ExecuteAsync(new ListAppsQuery(), ct);
+}
+
+[ApiController]
+[Route("api/uptime")]
+[AllowAnonymous]
+public sealed class UptimeController(
+    IInteractor<ListServiceStatusesQuery, IReadOnlyList<ServiceStatusDto>> listStatuses,
+    IInteractor<ListIncidentsQuery, IReadOnlyList<IncidentDto>> listIncidents) : ControllerBase
+{
+    [HttpGet("services")]
+    public async Task<IReadOnlyList<ServiceStatusDto>> Services(CancellationToken ct)
+        => await listStatuses.ExecuteAsync(new ListServiceStatusesQuery(), ct);
+
+    [HttpGet("incidents")]
+    public async Task<IReadOnlyList<IncidentDto>> Incidents(CancellationToken ct)
+        => await listIncidents.ExecuteAsync(new ListIncidentsQuery(), ct);
+}
+
+[ApiController]
+[Route("api/tickets")]
+public sealed class TicketsController(
+    IInteractor<SubmitTicketCommand, Result<int>> submit,
+    IInteractor<ListTicketsQuery, IReadOnlyList<TicketListItemDto>> list,
+    IInteractor<GetTicketQuery, Result<TicketDetailDto>> get,
+    IInteractor<UpdateTicketStatusCommand, Result> update) : ControllerBase
+{
+    [HttpGet]
+    [AllowAnonymous]
+    public async Task<IReadOnlyList<TicketListItemDto>> List(
+        [FromQuery] int? status, [FromQuery] bool recent = false, CancellationToken ct = default)
+        => await list.ExecuteAsync(new ListTicketsQuery(status, recent), ct);
+
+    [HttpGet("{id}")]
+    [AllowAnonymous]
+    public async Task<ActionResult<TicketDetailDto>> Get(int id, CancellationToken ct)
+    {
+        var result = await get.ExecuteAsync(new GetTicketQuery(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new ErrorResponse(result.Error.Code, result.Error.Message));
+    }
+
+    [HttpPost]
+    [AllowAnonymous]
+    public async Task<IActionResult> Submit(SubmitTicketRequest req, CancellationToken ct)
+    {
+        var memberClaim = User.Identity?.IsAuthenticated == true
+            ? User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier)
+            : null;
+        var result = await submit.ExecuteAsync(
+            new SubmitTicketCommand(req.Subject, req.Category, req.Description, null, memberClaim),
+            ct);
+        return result.IsSuccess
+            ? Ok(new SubmitTicketResponse(result.Value, "Open"))
+            : ToError(result.Error);
+    }
+
+    [HttpPatch("{id}")]
+    [Authorize]
+    public async Task<IActionResult> Update(int id, UpdateTicketStatusRequest req, CancellationToken ct)
+    {
+        var result = await update.ExecuteAsync(new UpdateTicketStatusCommand(id, req.Status, req.AssignedTo), ct);
+        return result.IsSuccess ? Ok() : ToError(result.Error);
+    }
+
+    private IActionResult ToError(Error err) => err switch
+    {
+        NotFoundError e => NotFound(new ErrorResponse(e.Code, e.Message)),
+        _ => BadRequest(new ErrorResponse(err.Code, err.Message)),
+    };
+}
+
+[ApiController]
+[Route("api/contact")]
+[AllowAnonymous]
+public sealed class ContactController(IInteractor<SubmitContactCommand, Result<ContactResult>> submit)
+    : ControllerBase
+{
+    [HttpPost]
+    public async Task<IActionResult> Submit(SubmitContactRequest req, CancellationToken ct)
+    {
+        var result = await submit.ExecuteAsync(new SubmitContactCommand(req.Name, req.Email, req.Message), ct);
+        return result.IsSuccess
+            ? Ok(new SubmitContactResponse(result.Value.MessageId, result.Value.TicketId))
+            : BadRequest(new ErrorResponse(result.Error.Code, result.Error.Message));
+    }
+}
+
+[ApiController]
+[Route("api/team")]
+[AllowAnonymous]
+public sealed class TeamController(IInteractor<ListTeamQuery, IReadOnlyList<TeamMemberDto>> list) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IReadOnlyList<TeamMemberDto>> List(CancellationToken ct)
+        => await list.ExecuteAsync(new ListTeamQuery(), ct);
+}
+
+[ApiController]
+[Route("api/content")]
+[AllowAnonymous]
+public sealed class ContentController(IInteractor<GetAboutContentQuery, IReadOnlyList<AboutContentDto>> getAbout)
+    : ControllerBase
+{
+    [HttpGet("about-us")]
+    public async Task<IReadOnlyList<AboutContentDto>> AboutUs(CancellationToken ct)
+        => await getAbout.ExecuteAsync(new GetAboutContentQuery(), ct);
+}
+
+[ApiController]
+[Route("api/support")]
+[AllowAnonymous]
+public sealed class HealthController : ControllerBase
+{
+    [HttpGet("health")]
+    public IActionResult Health() => Ok(new { status = "ok", service = "tsqr-support", time = DateTime.UtcNow });
+}

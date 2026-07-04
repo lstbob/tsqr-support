@@ -1,0 +1,31 @@
+using TSQR.Support.Domain;
+
+namespace TSQR.Support.Application.Queries;
+
+public record ListAppsQuery;
+public record ListServiceStatusesQuery;
+public record ListIncidentsQuery;
+public record ListTicketsQuery(int? Status, bool Recent);
+public record GetTicketQuery(int Id);
+public record ListTeamQuery;
+public record GetAboutContentQuery;
+
+public record AppDto(int Id, string Name, string Description, string Status);
+public record ServiceStatusDto(int Id, string Name, string State, string StateLabel, decimal UptimePercent30d, string? Summary, string DisplayLine);
+public record IncidentDto(int Id, DateTime OccurredOn, string ServiceName, int DurationMinutes, int DurationDisplay, string Status, string StatusLabel);
+public record TicketListItemDto(int Id, string Subject, string Category, string CategoryLabel, string Status, string StatusLabel, string? SubmitterEmail, string? AssignedTo, string? AssignedDisplay, DateTime ReportedAt, DateTime? ResolvedAt, string? Summary);
+public record TicketDetailDto(int Id, string Subject, string Category, string CategoryLabel, string Status, string StatusLabel, string? SubmitterEmail, string? SubmitterMemberId, string? AssignedTo, DateTime ReportedAt, DateTime? ResolvedAt, string Description, string? Summary);
+public record TeamMemberDto(int Id, string Initials, string Name, string RoleName);
+public record AboutContentDto(string Key, string Value);
+
+public static class Formatters
+{
+    public static string FormatDuration(int minutes)
+    {
+        var h = minutes / 60;
+        var m = minutes % 60;
+        if (h == 0) return $"{m}m";
+        if (m == 0) return $"{h}h";
+        return $"{h}h {m:D2}m";
+    }
+}

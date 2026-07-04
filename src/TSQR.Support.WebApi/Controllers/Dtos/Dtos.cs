@@ -1,0 +1,22 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace TSQR.Support.WebApi.Controllers.Dtos;
+
+public record ErrorResponse(string Code, string Message);
+
+public record SubmitTicketRequest(
+    [Required] string Subject,
+    [Range(1, 4)] int Category,
+    [Required] string Description);
+
+public record UpdateTicketStatusRequest(
+    [Range(1, 3)] int Status,
+    string? AssignedTo);
+
+public record SubmitContactRequest(
+    [Required] string Name,
+    [Required, EmailAddress] string Email,
+    [Required] string Message);
+
+public record SubmitTicketResponse(int Id, string Status);
+public record SubmitContactResponse(int MessageId, int TicketId);

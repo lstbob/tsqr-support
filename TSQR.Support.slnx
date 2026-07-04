@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/TSQR.Support.Domain/TSQR.Support.Domain.csproj" />
+  <Project Path="src/TSQR.Support.Application/TSQR.Support.Application.csproj" />
+  <Project Path="src/TSQR.Support.Infrastructure/TSQR.Support.Infrastructure.csproj" />
+  <Project Path="src/TSQR.Support.WebApi/TSQR.Support.WebApi.csproj" />
+</Solution>
