@@ -19,30 +19,33 @@ public sealed class SupportQueries(ISqlUnitOfWork uow) : ISupportQueries
         return rows.ToList();
     }
 
-    public async Task<IReadOnlyList<IncidentRow>> ListIncidentsAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<IncidentRow>> ListIncidentsAsync(int communityId, CancellationToken ct = default)
     {
         var rows = await uow.Connection.QueryAsync<IncidentRow>(
-            "SELECT Id, OccurredOn, ServiceName, DurationMinutes, Status FROM Incidents ORDER BY OccurredOn DESC");
+            "SELECT Id, OccurredOn, ServiceName, DurationMinutes, Status FROM Incidents WHERE CommunityId = @CommunityId ORDER BY OccurredOn DESC",
+            new { CommunityId = communityId });
         return rows.ToList();
     }
 
-    public async Task<IReadOnlyList<TicketListItemRow>> ListTicketsAsync(int? status, bool recent, CancellationToken ct = default)
+    public async Task<IReadOnlyList<TicketListItemRow>> ListTicketsAsync(
+        int? status, bool recent, int communityId, CancellationToken ct = default)
     {
-        var sql = "SELECT Id, Subject, Category, Status, SubmitterEmail, AssignedTo, ReportedAt, ResolvedAt, Summary FROM Tickets";
+        var sql = "SELECT Id, Subject, Category, Status, SubmitterEmail, AssignedTo, ReportedAt, ResolvedAt, Summary FROM Tickets WHERE CommunityId = @CommunityId";
         if (status is > 0)
-            sql += " WHERE Status = @Status";
+            sql += " AND Status = @Status";
         else if (recent)
-            sql += " WHERE Status IN (1, 2)";
+            sql += " AND Status IN (1, 2)";
         sql += " ORDER BY ReportedAt DESC LIMIT 50";
-        var rows = await uow.Connection.QueryAsync<TicketListItemRow>(sql, new { Status = status });
+        var rows = await uow.Connection.QueryAsync<TicketListItemRow>(
+            sql, new { Status = status, CommunityId = communityId });
         return rows.ToList();
     }
 
-    public async Task<TicketDetailRow?> GetTicketAsync(int id, CancellationToken ct = default)
+    public async Task<TicketDetailRow?> GetTicketAsync(int id, int communityId, CancellationToken ct = default)
     {
         return await uow.Connection.QuerySingleOrDefaultAsync<TicketDetailRow>(
-            "SELECT Id, Subject, Category, Status, SubmitterEmail, SubmitterMemberId::text AS SubmitterMemberId, AssignedTo, ReportedAt, ResolvedAt, Description, Summary FROM Tickets WHERE Id = @Id",
-            new { Id = id });
+            "SELECT Id, Subject, Category, Status, SubmitterEmail, SubmitterMemberId, AssignedTo, ReportedAt, ResolvedAt, Description, Summary FROM Tickets WHERE Id = @Id AND CommunityId = @CommunityId",
+            new { Id = id, CommunityId = communityId });
     }
 
     public async Task<IReadOnlyList<TeamMemberRow>> ListTeamAsync(CancellationToken ct = default)

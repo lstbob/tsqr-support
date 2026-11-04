@@ -37,9 +37,9 @@ public sealed class ListServiceStatusesHandler(ISupportQueries queries)
 public sealed class ListIncidentsHandler(ISupportQueries queries)
     : IInteractor<ListIncidentsQuery, IReadOnlyList<IncidentDto>>
 {
-    public async Task<IReadOnlyList<IncidentDto>> ExecuteAsync(ListIncidentsQuery _, CancellationToken ct = default)
+    public async Task<IReadOnlyList<IncidentDto>> ExecuteAsync(ListIncidentsQuery q, CancellationToken ct = default)
     {
-        var rows = await queries.ListIncidentsAsync(ct);
+        var rows = await queries.ListIncidentsAsync(q.CommunityId, ct);
         return rows.Select(r => new IncidentDto(
             r.Id, r.OccurredOn, r.ServiceName, r.DurationMinutes, r.DurationMinutes,
             ((IncidentStatus)r.Status).ToString(),
@@ -52,7 +52,7 @@ public sealed class ListTicketsHandler(ISupportQueries queries)
 {
     public async Task<IReadOnlyList<TicketListItemDto>> ExecuteAsync(ListTicketsQuery q, CancellationToken ct = default)
     {
-        var rows = await queries.ListTicketsAsync(q.Status, q.Recent, ct);
+        var rows = await queries.ListTicketsAsync(q.Status, q.Recent, q.CommunityId, ct);
         return rows.Select(r => new TicketListItemDto(
             r.Id, r.Subject,
             ((TicketCategory)r.Category).ToString(), ((TicketCategory)r.Category).ToLabel(),
@@ -67,7 +67,7 @@ public sealed class GetTicketHandler(ISupportQueries queries)
 {
     public async Task<Result<TicketDetailDto>> ExecuteAsync(GetTicketQuery q, CancellationToken ct = default)
     {
-        var r = await queries.GetTicketAsync(q.Id, ct);
+        var r = await queries.GetTicketAsync(q.Id, q.CommunityId, ct);
         if (r is null)
             return new NotFoundError("TicketNotFound", "Ticket not found.");
         return new TicketDetailDto(

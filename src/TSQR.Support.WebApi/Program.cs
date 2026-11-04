@@ -8,6 +8,7 @@ using TSQR.Support.Domain;
 using TSQR.Support.Infrastructure.Dapper;
 using TSQR.Support.WebApi.Controllers.Dtos;
 using TSQR.Support.WebApi.Middleware;
+using TSQR.Support.WebApi.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -39,7 +40,15 @@ builder.Services.AddAuthorization(options =>
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
+
+    // Support staff may resolve, reassign, or otherwise update tickets.
+    // Community scoping is enforced separately in the repository queries.
+    options.AddPolicy("SupportStaff", policy =>
+        policy.RequireRole("Admin", "LocationCoordinator"));
 });
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 builder
     .Services.AddControllers()
