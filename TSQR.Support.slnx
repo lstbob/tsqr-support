@@ -3,4 +3,5 @@
   <Project Path="src/TSQR.Support.Application/TSQR.Support.Application.csproj" />
   <Project Path="src/TSQR.Support.Infrastructure/TSQR.Support.Infrastructure.csproj" />
   <Project Path="src/TSQR.Support.WebApi/TSQR.Support.WebApi.csproj" />
+  <Project Path="tests/TSQR.Support.Tests/TSQR.Support.Tests.csproj" />
 </Solution>
