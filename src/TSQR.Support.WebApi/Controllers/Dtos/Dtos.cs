@@ -18,5 +18,19 @@ public record SubmitContactRequest(
     [Required, EmailAddress] string Email,
     [Required] string Message);
 
+public record CreateIncidentRequest(
+    DateTime? OccurredOn,
+    [Required, StringLength(200)] string ServiceName,
+    [Range(0, int.MaxValue)] int DurationMinutes,
+    [Required] string Description,
+    [Required, StringLength(200)] string AssignedTeam);
+
+public record UpdateIncidentFindingsRequest(
+    [Required] string Findings);
+
+public record ResolveIncidentRequest(
+    DateTime? ResolvedAt);
+
 public record SubmitTicketResponse(int Id, string Status);
 public record SubmitContactResponse(int MessageId, int TicketId);
+public record CreateIncidentResponse(int Id);

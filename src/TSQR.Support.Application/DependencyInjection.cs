@@ -11,6 +11,10 @@ public static class DependencyInjection
         services.AddScoped<IInteractor<SubmitTicketCommand, Result<int>>, SubmitTicketHandler>();
         services.AddScoped<IInteractor<UpdateTicketStatusCommand, Result>, UpdateTicketStatusHandler>();
         services.AddScoped<IInteractor<SubmitContactCommand, Result<ContactResult>>, SubmitContactHandler>();
+        services.AddScoped<IInteractor<CreateIncidentCommand, Result<int>>, CreateIncidentHandler>();
+        services.AddScoped<IInteractor<EscalateIncidentCommand, Result>, EscalateIncidentHandler>();
+        services.AddScoped<IInteractor<UpdateIncidentFindingsCommand, Result>, UpdateIncidentFindingsHandler>();
+        services.AddScoped<IInteractor<ResolveIncidentCommand, Result>, ResolveIncidentHandler>();
 
         services.AddScoped<IInteractor<ListAppsQuery, IReadOnlyList<AppDto>>, ListAppsHandler>();
         services.AddScoped<IInteractor<ListServiceStatusesQuery, IReadOnlyList<ServiceStatusDto>>, ListServiceStatusesHandler>();

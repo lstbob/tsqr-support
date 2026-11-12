@@ -38,6 +38,74 @@ public sealed class UptimeController(
 }
 
 [ApiController]
+[Route("api/incidents")]
+[Authorize(Policy = "SupportStaff")]
+public sealed class IncidentsController(
+    IInteractor<CreateIncidentCommand, Result<int>> create,
+    IInteractor<EscalateIncidentCommand, Result> escalate,
+    IInteractor<UpdateIncidentFindingsCommand, Result> updateFindings,
+    IInteractor<ResolveIncidentCommand, Result> resolve,
+    ICurrentUser currentUser) : ControllerBase
+{
+    [HttpPost]
+    public async Task<IActionResult> Create(CreateIncidentRequest req, CancellationToken ct)
+    {
+        var result = await create.ExecuteAsync(
+            new CreateIncidentCommand(
+                req.OccurredOn ?? DateTime.UtcNow,
+                req.ServiceName,
+                req.DurationMinutes,
+                req.Description,
+                req.AssignedTeam,
+                currentUser.CommunityId),
+            ct);
+        return result.IsSuccess
+            ? Ok(new CreateIncidentResponse(result.Value))
+            : ToError(result.Error);
+    }
+
+    [HttpPatch("{id:int}/escalate")]
+    public async Task<IActionResult> Escalate(int id, CancellationToken ct)
+    {
+        var result = await escalate.ExecuteAsync(
+            new EscalateIncidentCommand(id, currentUser.CommunityId), ct);
+        return result.IsSuccess ? Ok() : ToError(result.Error);
+    }
+
+    [HttpPatch("{id:int}/findings")]
+    public async Task<IActionResult> UpdateFindings(
+        int id,
+        UpdateIncidentFindingsRequest req,
+        CancellationToken ct)
+    {
+        var result = await updateFindings.ExecuteAsync(
+            new UpdateIncidentFindingsCommand(id, req.Findings, currentUser.CommunityId), ct);
+        return result.IsSuccess ? Ok() : ToError(result.Error);
+    }
+
+    [HttpPatch("{id:int}/resolve")]
+    public async Task<IActionResult> Resolve(
+        int id,
+        ResolveIncidentRequest req,
+        CancellationToken ct)
+    {
+        var result = await resolve.ExecuteAsync(
+            new ResolveIncidentCommand(
+                id,
+                req.ResolvedAt ?? DateTime.UtcNow,
+                currentUser.CommunityId),
+            ct);
+        return result.IsSuccess ? Ok() : ToError(result.Error);
+    }
+
+    private IActionResult ToError(Error err) => err switch
+    {
+        NotFoundError e => NotFound(new ErrorResponse(e.Code, e.Message)),
+        _ => BadRequest(new ErrorResponse(err.Code, err.Message)),
+    };
+}
+
+[ApiController]
 [Route("api/tickets")]
 public sealed class TicketsController(
     IInteractor<SubmitTicketCommand, Result<int>> submit,

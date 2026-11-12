@@ -12,7 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\TSQR.Support.Domain\TSQR.Support.Domain.csproj" />
-    <PackageReference Include="TSQR.Common" Version="1.0.0" />
+    <PackageReference Include="TSQR.Common" Version="1.1.0" />
   </ItemGroup>
 
 </Project>

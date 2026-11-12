@@ -43,7 +43,8 @@ public sealed class ListIncidentsHandler(ISupportQueries queries)
         return rows.Select(r => new IncidentDto(
             r.Id, r.OccurredOn, r.ServiceName, r.DurationMinutes, r.DurationMinutes,
             ((IncidentStatus)r.Status).ToString(),
-            ((IncidentStatus)r.Status).ToLabel())).ToList();
+            ((IncidentStatus)r.Status).ToLabel(),
+            r.Description, r.AssignedTeam, r.Findings, r.ResolvedAt)).ToList();
     }
 }
 

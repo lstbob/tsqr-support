@@ -12,7 +12,18 @@ public record GetAboutContentQuery;
 
 public record AppDto(int Id, string Name, string Description, string Status);
 public record ServiceStatusDto(int Id, string Name, string State, string StateLabel, decimal UptimePercent30d, string? Summary, string DisplayLine);
-public record IncidentDto(int Id, DateTime OccurredOn, string ServiceName, int DurationMinutes, int DurationDisplay, string Status, string StatusLabel);
+public record IncidentDto(
+    int Id,
+    DateTime OccurredOn,
+    string ServiceName,
+    int DurationMinutes,
+    int DurationDisplay,
+    string Status,
+    string StatusLabel,
+    string Description,
+    string AssignedTeam,
+    string? Findings,
+    DateTime? ResolvedAt);
 public record TicketListItemDto(int Id, string Subject, string Category, string CategoryLabel, string Status, string StatusLabel, string? SubmitterEmail, string? AssignedTo, string? AssignedDisplay, DateTime ReportedAt, DateTime? ResolvedAt, string? Summary);
 public record TicketDetailDto(int Id, string Subject, string Category, string CategoryLabel, string Status, string StatusLabel, string? SubmitterEmail, Guid? SubmitterMemberId, string? AssignedTo, DateTime ReportedAt, DateTime? ResolvedAt, string Description, string? Summary);
 public record TeamMemberDto(int Id, string Initials, string Name, string RoleName);
