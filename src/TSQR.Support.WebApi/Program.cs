@@ -3,11 +3,13 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
+using TSQR.Common.Events;
 using TSQR.Support.Application;
 using TSQR.Support.Domain;
 using TSQR.Support.Infrastructure.Dapper;
 using TSQR.Support.WebApi.Controllers.Dtos;
 using TSQR.Support.WebApi.Middleware;
+using TSQR.Support.WebApi.Notifications;
 using TSQR.Support.WebApi.Security;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -68,7 +70,16 @@ builder.Services.AddOpenApi();
 builder.Services.AddSupportApplication();
 
 builder.Services.AddScoped<ITicketsRepository, TicketsRepository>();
+builder.Services.AddScoped<IIncidentRepository, IncidentRepository>();
 builder.Services.AddScoped<ISupportQueries, SupportQueries>();
+
+builder.Services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
+builder.Services.AddScoped<
+    IPostCommitDomainEventHandler<IncidentEscalatedDomainEvent>,
+    IncidentEscalatedNotificationHandler>();
+builder.Services.AddScoped<
+    IPostCommitDomainEventHandler<IncidentResolvedDomainEvent>,
+    IncidentResolvedNotificationHandler>();
 
 var connectionString =
     builder.Configuration.GetConnectionString("DefaultConnection")

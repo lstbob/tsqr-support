@@ -1,3 +1,4 @@
+using TSQR.Common.Events;
 using TSQR.Support.Domain;
 
 namespace TSQR.Support.Tests;
@@ -101,5 +102,63 @@ internal sealed class FakeUnitOfWork : IUnitOfWork
     {
         SaveCount++;
         return Task.FromResult(1);
+    }
+}
+
+internal sealed class FakeIncidentRepository : IIncidentRepository
+{
+    public Incident? Incident { get; set; }
+    public int NextId { get; set; } = 1;
+
+    public int AddCalls { get; private set; }
+    public int UpdateCalls { get; private set; }
+    public IncidentId? LastRequestedId { get; private set; }
+    public int? LastRequestedCommunityId { get; private set; }
+
+    public Task<Incident?> GetByIdAsync(
+        IncidentId id,
+        int communityId,
+        CancellationToken cancellationToken = default)
+    {
+        LastRequestedId = id;
+        LastRequestedCommunityId = communityId;
+        return Task.FromResult(Incident);
+    }
+
+    public Task<int> AddAsync(Incident incident, CancellationToken cancellationToken = default)
+    {
+        AddCalls++;
+        incident.SetAssignedId(new IncidentId(NextId));
+        Incident = incident;
+        return Task.FromResult(NextId);
+    }
+
+    public Task UpdateAsync(Incident incident, CancellationToken cancellationToken = default)
+    {
+        UpdateCalls++;
+        Incident = incident;
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class RecordingDomainEventDispatcher : IDomainEventDispatcher
+{
+    public List<IDomainEvent> InTransactionEvents { get; } = [];
+    public List<IDomainEvent> PostCommitEvents { get; } = [];
+
+    public ValueTask DispatchAsync(
+        IReadOnlyCollection<IDomainEvent> domainEvents,
+        CancellationToken cancellationToken = default)
+    {
+        InTransactionEvents.AddRange(domainEvents);
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask DispatchPostCommitAsync(
+        IReadOnlyCollection<IDomainEvent> domainEvents,
+        CancellationToken cancellationToken = default)
+    {
+        PostCommitEvents.AddRange(domainEvents);
+        return ValueTask.CompletedTask;
     }
 }

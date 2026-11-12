@@ -13,7 +13,16 @@ public interface ISupportQueries
 
 public sealed record AppRow(int Id, string Name, string Description, int Status);
 public sealed record ServiceStatusRow(int Id, string Name, int State, decimal UptimePercent30d, string? Summary);
-public sealed record IncidentRow(int Id, DateTime OccurredOn, string ServiceName, int DurationMinutes, int Status);
+public sealed record IncidentRow(
+    int Id,
+    DateTime OccurredOn,
+    string ServiceName,
+    int DurationMinutes,
+    int Status,
+    string Description,
+    string AssignedTeam,
+    string? Findings,
+    DateTime? ResolvedAt);
 public sealed record TicketListItemRow(int Id, string Subject, int Category, int Status, string? SubmitterEmail, string? AssignedTo, DateTime ReportedAt, DateTime? ResolvedAt, string? Summary);
 public sealed record TicketDetailRow(int Id, string Subject, int Category, int Status, string? SubmitterEmail, Guid? SubmitterMemberId, string? AssignedTo, DateTime ReportedAt, DateTime? ResolvedAt, string Description, string? Summary);
 public sealed record TeamMemberRow(int Id, string Initials, string Name, string RoleName);

@@ -22,7 +22,7 @@ public sealed class SupportQueries(ISqlUnitOfWork uow) : ISupportQueries
     public async Task<IReadOnlyList<IncidentRow>> ListIncidentsAsync(int communityId, CancellationToken ct = default)
     {
         var rows = await uow.Connection.QueryAsync<IncidentRow>(
-            "SELECT Id, OccurredOn, ServiceName, DurationMinutes, Status FROM Incidents WHERE CommunityId = @CommunityId ORDER BY OccurredOn DESC",
+            "SELECT Id, OccurredOn, ServiceName, DurationMinutes, Status, Description, AssignedTeam, Findings, ResolvedAt FROM Incidents WHERE CommunityId = @CommunityId ORDER BY OccurredOn DESC",
             new { CommunityId = communityId });
         return rows.ToList();
     }
