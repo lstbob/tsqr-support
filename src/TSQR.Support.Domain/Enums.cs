@@ -34,6 +34,15 @@ public enum TicketStatus
     Open = 1,
     InProgress = 2,
     Resolved = 3,
+    Closed = 4,
+}
+
+public enum TicketPriority
+{
+    Low = 1,
+    Normal = 2,
+    High = 3,
+    Urgent = 4,
 }
 
 public static class Enums
@@ -76,6 +85,16 @@ public static class Enums
         TicketStatus.Open => "Open",
         TicketStatus.InProgress => "In Progress",
         TicketStatus.Resolved => "Resolved",
+        TicketStatus.Closed => "Closed",
         _ => s.ToString(),
+    };
+
+    public static string ToLabel(this TicketPriority p) => p switch
+    {
+        TicketPriority.Low => "Low",
+        TicketPriority.Normal => "Normal",
+        TicketPriority.High => "High",
+        TicketPriority.Urgent => "Urgent",
+        _ => p.ToString(),
     };
 }

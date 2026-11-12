@@ -7,31 +7,35 @@ namespace TSQR.Support.Tests;
 public class SubmitTicketHandlerTests
 {
     [Theory]
-    [InlineData("", 1, "Description", 1, "Subject")]
-    [InlineData("Subject", 1, "  ", 1, "Description")]
-    [InlineData("Subject", 999, "Description", 1, "Category")]
-    [InlineData("Subject", 1, "Description", 0, "CommunityId")]
+    [InlineData("", 1, "Description", 2, 1, "Subject")]
+    [InlineData("Subject", 1, "  ", 2, 1, "Description")]
+    [InlineData("Subject", 999, "Description", 2, 1, "Category")]
+    [InlineData("Subject", 1, "Description", 999, 1, "Priority")]
+    [InlineData("Subject", 1, "Description", 2, 0, "CommunityId")]
     public async Task ExecuteAsync_InvalidInput_ReturnsValidationError(
-        string subject, int category, string description, int communityId, string expectedCode)
+        string subject, int category, string description, int priority, int communityId, string expectedCode)
     {
-        var repository = new FakeTicketsRepository();
-        var handler = new SubmitTicketHandler(repository, repository.UnitOfWork);
+        var repository = new FakeTicketRepository();
+        var dispatcher = new RecordingDomainEventDispatcher();
+        var handler = new SubmitTicketHandler(repository, dispatcher);
 
         var result = await handler.ExecuteAsync(new SubmitTicketCommand(
-            subject, category, description, null, null, communityId));
+            subject, category, description, null, null, communityId, priority));
 
         Assert.True(result.IsFailure);
         var error = Assert.IsType<ValidationError>(result.Error);
         Assert.Equal(expectedCode, error.Code);
-        Assert.Equal(0, repository.CreateTicketCalls);
+        Assert.Empty(repository.Added);
         Assert.Equal(0, repository.UnitOfWork.SaveCount);
+        Assert.Empty(dispatcher.PostCommitEvents);
     }
 
     [Fact]
     public async Task ExecuteAsync_ValidInput_TrimsAndPersistsTicket()
     {
-        var repository = new FakeTicketsRepository { NextTicketId = 42 };
-        var handler = new SubmitTicketHandler(repository, repository.UnitOfWork);
+        var repository = new FakeTicketRepository { NextId = 42 };
+        var dispatcher = new RecordingDomainEventDispatcher();
+        var handler = new SubmitTicketHandler(repository, dispatcher);
         var memberId = Guid.NewGuid();
 
         var result = await handler.ExecuteAsync(new SubmitTicketCommand(
@@ -40,18 +44,42 @@ public class SubmitTicketHandlerTests
             "  Description  ",
             " user@example.com ",
             memberId,
-            7));
+            7,
+            (int)TicketPriority.High));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(42, result.Value);
-        Assert.Equal("Subject", repository.LastTicketSubject);
-        Assert.Equal((int)TicketCategory.BugReport, repository.LastTicketCategory);
-        Assert.Equal("Description", repository.LastTicketDescription);
-        Assert.Equal(" user@example.com ", repository.LastTicketEmail);
-        Assert.Equal(memberId, repository.LastTicketMemberId);
-        Assert.Null(repository.LastTicketAssignedTo);
-        Assert.Equal(7, repository.LastTicketCommunityId);
-        Assert.Equal(1, repository.CreateTicketCalls);
+        var ticket = Assert.Single(repository.Added);
+        Assert.Equal(42, ticket.Id.Value);
+        Assert.Equal("Subject", ticket.Subject);
+        Assert.Equal(TicketCategory.BugReport, ticket.Category);
+        Assert.Equal("Description", ticket.Description);
+        Assert.Equal(TicketPriority.High, ticket.Priority);
+        Assert.Equal(TicketStatus.Open, ticket.Status);
+        Assert.Equal("user@example.com", ticket.SubmitterEmail);
+        Assert.Equal(memberId, ticket.SubmitterMemberId);
+        Assert.Null(ticket.AssignedTo);
+        Assert.Equal(7, ticket.CommunityId);
         Assert.Equal(1, repository.UnitOfWork.SaveCount);
+        Assert.Empty(ticket.DomainEvents);
+
+        var domainEvent = Assert.IsType<TicketCreatedDomainEvent>(
+            Assert.Single(dispatcher.PostCommitEvents));
+        Assert.Equal("Subject", domainEvent.Subject);
+        Assert.Equal(TicketPriority.High, domainEvent.Priority);
+        Assert.Equal(7, domainEvent.CommunityId);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithoutPriority_DefaultsToNormal()
+    {
+        var repository = new FakeTicketRepository();
+        var handler = new SubmitTicketHandler(repository, new RecordingDomainEventDispatcher());
+
+        var result = await handler.ExecuteAsync(new SubmitTicketCommand(
+            "Subject", (int)TicketCategory.FeatureRequest, "Description", null, null, 1));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(TicketPriority.Normal, Assert.Single(repository.Added).Priority);
     }
 }

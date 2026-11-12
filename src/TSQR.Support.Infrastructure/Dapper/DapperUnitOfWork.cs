@@ -14,6 +14,7 @@ public interface ISqlConnection : IDisposable
     Task<T?> QuerySingleOrDefaultAsync<T>(string sql, object? parameters = null);
     Task<T> ExecuteScalarAsync<T>(string sql, object? parameters = null);
     Task<int> ExecuteAsync(string sql, object? parameters = null);
+    int Execute(string sql, object? parameters = null);
 }
 
 internal sealed class DapperConnection(NpgsqlConnection connection, NpgsqlTransaction? transaction) : ISqlConnection
@@ -26,6 +27,8 @@ internal sealed class DapperConnection(NpgsqlConnection connection, NpgsqlTransa
         SqlMapper.ExecuteScalarAsync<T>(connection, sql, parameters, transaction)!;
     public Task<int> ExecuteAsync(string sql, object? parameters = null) =>
         SqlMapper.ExecuteAsync(connection, sql, parameters, transaction);
+    public int Execute(string sql, object? parameters = null) =>
+        SqlMapper.Execute(connection, sql, parameters, transaction);
     public void Dispose() { }
 }
 

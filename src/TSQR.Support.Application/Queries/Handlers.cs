@@ -58,6 +58,7 @@ public sealed class ListTicketsHandler(ISupportQueries queries)
             r.Id, r.Subject,
             ((TicketCategory)r.Category).ToString(), ((TicketCategory)r.Category).ToLabel(),
             ((TicketStatus)r.Status).ToString(), ((TicketStatus)r.Status).ToLabel(),
+            r.Priority, ((TicketPriority)r.Priority).ToLabel(),
             r.SubmitterEmail, r.AssignedTo, r.AssignedTo,
             r.ReportedAt, r.ResolvedAt, r.Summary)).ToList();
     }
@@ -75,6 +76,7 @@ public sealed class GetTicketHandler(ISupportQueries queries)
             r.Id, r.Subject,
             ((TicketCategory)r.Category).ToString(), ((TicketCategory)r.Category).ToLabel(),
             ((TicketStatus)r.Status).ToString(), ((TicketStatus)r.Status).ToLabel(),
+            r.Priority, ((TicketPriority)r.Priority).ToLabel(),
             r.SubmitterEmail, r.SubmitterMemberId, r.AssignedTo, r.ReportedAt, r.ResolvedAt, r.Description, r.Summary);
     }
 }

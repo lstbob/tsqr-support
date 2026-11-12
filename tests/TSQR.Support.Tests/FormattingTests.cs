@@ -22,6 +22,8 @@ public class FormattingTests
     [InlineData(IncidentStatus.Investigating, "Investigating")]
     [InlineData(TicketCategory.FeatureRequest, "Feature Request")]
     [InlineData(TicketStatus.InProgress, "In Progress")]
+    [InlineData(TicketStatus.Closed, "Closed")]
+    [InlineData(TicketPriority.Urgent, "Urgent")]
     public void ToLabel_FormatsKnownValues(Enum value, string expected)
     {
         var actual = value switch
@@ -31,6 +33,7 @@ public class FormattingTests
             IncidentStatus incident => incident.ToLabel(),
             TicketCategory category => category.ToLabel(),
             TicketStatus ticket => ticket.ToLabel(),
+            TicketPriority priority => priority.ToLabel(),
             _ => throw new ArgumentOutOfRangeException(nameof(value)),
         };
 

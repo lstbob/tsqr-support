@@ -53,21 +53,8 @@ public sealed class EscalateIncidentHandler(
 
         await incidents.UpdateAsync(incident, ct);
         await uow.SaveChangesAsync(ct);
-        await DispatchDomainEventsAsync(incident, dispatcher, ct);
+        await DomainEventDispatch.DispatchPostCommitAsync(incident, dispatcher, ct);
         return Result.Success();
-    }
-
-    internal static async Task DispatchDomainEventsAsync(
-        Incident incident,
-        IDomainEventDispatcher dispatcher,
-        CancellationToken ct)
-    {
-        if (incident.DomainEvents.Count == 0)
-            return;
-
-        var events = incident.DomainEvents.ToArray();
-        incident.ClearDomainEvents();
-        await dispatcher.DispatchPostCommitAsync(events, ct);
     }
 }
 
@@ -118,7 +105,7 @@ public sealed class ResolveIncidentHandler(
 
         await incidents.UpdateAsync(incident, ct);
         await uow.SaveChangesAsync(ct);
-        await EscalateIncidentHandler.DispatchDomainEventsAsync(incident, dispatcher, ct);
+        await DomainEventDispatch.DispatchPostCommitAsync(incident, dispatcher, ct);
         return Result.Success();
     }
 }

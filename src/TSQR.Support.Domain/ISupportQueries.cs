@@ -23,7 +23,7 @@ public sealed record IncidentRow(
     string AssignedTeam,
     string? Findings,
     DateTime? ResolvedAt);
-public sealed record TicketListItemRow(int Id, string Subject, int Category, int Status, string? SubmitterEmail, string? AssignedTo, DateTime ReportedAt, DateTime? ResolvedAt, string? Summary);
-public sealed record TicketDetailRow(int Id, string Subject, int Category, int Status, string? SubmitterEmail, Guid? SubmitterMemberId, string? AssignedTo, DateTime ReportedAt, DateTime? ResolvedAt, string Description, string? Summary);
+public sealed record TicketListItemRow(int Id, string Subject, int Category, int Status, int Priority, string? SubmitterEmail, string? AssignedTo, DateTime ReportedAt, DateTime? ResolvedAt, string? Summary);
+public sealed record TicketDetailRow(int Id, string Subject, int Category, int Status, int Priority, string? SubmitterEmail, Guid? SubmitterMemberId, string? AssignedTo, DateTime ReportedAt, DateTime? ResolvedAt, string Description, string? Summary);
 public sealed record TeamMemberRow(int Id, string Initials, string Name, string RoleName);
 public sealed record AboutContentRow(string Key, string Value);

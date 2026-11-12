@@ -1,0 +1,234 @@
+namespace TSQR.Support.Domain;
+
+/// <summary>
+/// Support ticket aggregate. Tickets move through
+/// <see cref="TicketStatus.Open"/> → <see cref="TicketStatus.InProgress"/> →
+/// <see cref="TicketStatus.Resolved"/> → <see cref="TicketStatus.Closed"/>.
+/// A resolved ticket can be reopened; a closed ticket is terminal.
+/// </summary>
+public sealed class Ticket : Entity<TicketId>, IAggregateRoot
+{
+    public const int MaxSubjectLength = 500;
+    public const int MaxSubmitterEmailLength = 200;
+    public const int MaxAssignedToLength = 200;
+
+    public string Subject { get; private set; }
+    public TicketCategory Category { get; private set; }
+    public string Description { get; private set; }
+    public TicketPriority Priority { get; private set; }
+    public TicketStatus Status { get; private set; }
+    public string? SubmitterEmail { get; private set; }
+    public Guid? SubmitterMemberId { get; private set; }
+    public string? AssignedTo { get; private set; }
+    public DateTime ReportedAt { get; private set; }
+    public DateTime? ResolvedAt { get; private set; }
+    public string? Summary { get; private set; }
+    public int CommunityId { get; private set; }
+
+    private bool _submitted;
+
+    private Ticket(
+        TicketId id,
+        string subject,
+        TicketCategory category,
+        string description,
+        TicketPriority priority,
+        TicketStatus status,
+        string? submitterEmail,
+        Guid? submitterMemberId,
+        string? assignedTo,
+        DateTime reportedAt,
+        DateTime? resolvedAt,
+        string? summary,
+        int communityId,
+        bool submitted) : base(id)
+    {
+        Subject = subject;
+        Category = category;
+        Description = description;
+        Priority = priority;
+        Status = status;
+        SubmitterEmail = submitterEmail;
+        SubmitterMemberId = submitterMemberId;
+        AssignedTo = assignedTo;
+        ReportedAt = reportedAt;
+        ResolvedAt = resolvedAt;
+        Summary = summary;
+        CommunityId = communityId;
+        _submitted = submitted;
+    }
+
+    public static Result<Ticket> Create(
+        string subject,
+        TicketCategory category,
+        string description,
+        TicketPriority priority,
+        string? submitterEmail,
+        Guid? submitterMemberId,
+        int communityId,
+        DateTime? reportedAt = null)
+    {
+        if (string.IsNullOrWhiteSpace(subject))
+            return new ValidationError("Subject", "Subject is required.");
+        subject = subject.Trim();
+        if (subject.Length > MaxSubjectLength)
+            return new ValidationError("Subject", $"Subject cannot exceed {MaxSubjectLength} characters.");
+
+        if (!Enum.IsDefined(category))
+            return new ValidationError("Category", "Unknown ticket category.");
+
+        if (string.IsNullOrWhiteSpace(description))
+            return new ValidationError("Description", "Description is required.");
+        description = description.Trim();
+
+        if (!Enum.IsDefined(priority))
+            return new ValidationError("Priority", "Unknown ticket priority.");
+
+        if (submitterEmail is not null)
+        {
+            submitterEmail = submitterEmail.Trim();
+            if (submitterEmail.Length == 0)
+                submitterEmail = null;
+            else if (submitterEmail.Length > MaxSubmitterEmailLength)
+                return new ValidationError(
+                    "SubmitterEmail",
+                    $"Submitter email cannot exceed {MaxSubmitterEmailLength} characters.");
+        }
+
+        if (communityId <= 0)
+            return new ValidationError("CommunityId", "Community is required.");
+
+        var reported = reportedAt ?? DateTime.UtcNow;
+        if (reported == default)
+            return new ValidationError("ReportedAt", "Reported-at date is required.");
+
+        var ticket = new Ticket(
+            new TicketId(0),
+            subject,
+            category,
+            description,
+            priority,
+            TicketStatus.Open,
+            submitterEmail,
+            submitterMemberId,
+            assignedTo: null,
+            reported,
+            resolvedAt: null,
+            summary: null,
+            communityId,
+            submitted: false);
+
+        var submitResult = ticket.Submit();
+        if (submitResult.IsFailure)
+            return submitResult.Error;
+        return ticket;
+    }
+
+    /// <summary>
+    /// Marks a newly created ticket as submitted. A ticket can only be submitted once.
+    /// </summary>
+    public Result Submit()
+    {
+        if (_submitted)
+            return new ValidationError("Status", "Ticket has already been submitted.");
+        if (Status != TicketStatus.Open)
+            return new ValidationError("Status", "Only an open ticket can be submitted.");
+
+        _submitted = true;
+        AddDomainEvent(new TicketCreatedDomainEvent(Subject, Priority, CommunityId));
+        return Result.Success();
+    }
+
+    public Result Assign(string? assignedTo)
+    {
+        if (Status is TicketStatus.Resolved or TicketStatus.Closed)
+            return new ValidationError("Status", "Only open or in-progress tickets can be assigned.");
+
+        if (assignedTo is not null)
+        {
+            assignedTo = assignedTo.Trim();
+            if (assignedTo.Length == 0)
+                return new ValidationError("AssignedTo", "Assigned-to cannot be blank.");
+            if (assignedTo.Length > MaxAssignedToLength)
+                return new ValidationError(
+                    "AssignedTo",
+                    $"Assigned-to cannot exceed {MaxAssignedToLength} characters.");
+
+            AssignedTo = assignedTo;
+        }
+
+        Status = TicketStatus.InProgress;
+        AddDomainEvent(new TicketAssignedDomainEvent(Id, AssignedTo, CommunityId));
+        return Result.Success();
+    }
+
+    public Result Resolve(DateTime resolvedAt)
+    {
+        if (Status != TicketStatus.InProgress)
+            return new ValidationError("Status", "Only an in-progress ticket can be resolved.");
+        if (resolvedAt == default)
+            return new ValidationError("ResolvedAt", "Resolution time is required.");
+        if (resolvedAt < ReportedAt)
+            return new ValidationError("ResolvedAt", "Resolution time cannot precede the ticket report.");
+
+        Status = TicketStatus.Resolved;
+        ResolvedAt = resolvedAt;
+        AddDomainEvent(new TicketResolvedDomainEvent(Id, resolvedAt, CommunityId));
+        return Result.Success();
+    }
+
+    public Result Reopen()
+    {
+        if (Status == TicketStatus.Closed)
+            return new ValidationError("Status", "Closed tickets cannot be reopened.");
+        if (Status != TicketStatus.Resolved)
+            return new ValidationError("Status", "Only a resolved ticket can be reopened.");
+
+        Status = TicketStatus.InProgress;
+        ResolvedAt = null;
+        AddDomainEvent(new TicketReopenedDomainEvent(Id, CommunityId));
+        return Result.Success();
+    }
+
+    public Result Close()
+    {
+        if (Status == TicketStatus.Closed)
+            return new ValidationError("Status", "Ticket is already closed.");
+        if (Status != TicketStatus.Resolved)
+            return new ValidationError("Status", "Only a resolved ticket can be closed.");
+
+        Status = TicketStatus.Closed;
+        AddDomainEvent(new TicketClosedDomainEvent(Id, CommunityId));
+        return Result.Success();
+    }
+
+    internal static Ticket Rehydrate(
+        int id,
+        string subject,
+        TicketCategory category,
+        string description,
+        TicketPriority priority,
+        TicketStatus status,
+        string? submitterEmail,
+        Guid? submitterMemberId,
+        string? assignedTo,
+        DateTime reportedAt,
+        DateTime? resolvedAt,
+        string? summary,
+        int communityId)
+        => new(
+            new TicketId(id),
+            subject,
+            category,
+            description,
+            priority,
+            status,
+            submitterEmail,
+            submitterMemberId,
+            assignedTo,
+            reportedAt,
+            resolvedAt,
+            summary,
+            communityId,
+            submitted: true);
+}

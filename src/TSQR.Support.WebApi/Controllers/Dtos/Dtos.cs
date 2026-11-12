@@ -7,10 +7,11 @@ public record ErrorResponse(string Code, string Message);
 public record SubmitTicketRequest(
     [Required] string Subject,
     [Range(1, 4)] int Category,
-    [Required] string Description);
+    [Required] string Description,
+    [Range(1, 4)] int? Priority = null);
 
 public record UpdateTicketStatusRequest(
-    [Range(1, 3)] int Status,
+    [Range(1, 4)] int Status,
     string? AssignedTo);
 
 public record SubmitContactRequest(
