@@ -8,33 +8,39 @@ public record SubmitTicketCommand(
     string Description,
     string? SubmitterEmail,
     Guid? SubmitterMemberId,
-    int CommunityId);
+    int CommunityId,
+    int Priority = (int)TicketPriority.Normal);
 
-public sealed class SubmitTicketHandler(ITicketsRepository tickets, IUnitOfWork uow)
-    : IInteractor<SubmitTicketCommand, Result<int>>
+public sealed class SubmitTicketHandler(
+    IRepository<Ticket, TicketId> tickets,
+    IDomainEventDispatcher dispatcher) : IInteractor<SubmitTicketCommand, Result<int>>
 {
     public async Task<Result<int>> ExecuteAsync(SubmitTicketCommand cmd, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(cmd.Subject))
-            return new ValidationError("Subject", "Subject is required.");
-        if (string.IsNullOrWhiteSpace(cmd.Description))
-            return new ValidationError("Description", "Description is required.");
-        if (!Enum.IsDefined(typeof(TicketCategory), cmd.Category))
-            return new ValidationError("Category", "Unknown ticket category.");
-        if (cmd.CommunityId <= 0)
-            return new ValidationError("CommunityId", "Community is required.");
+        var createResult = Ticket.Create(
+            cmd.Subject,
+            (TicketCategory)cmd.Category,
+            cmd.Description,
+            (TicketPriority)cmd.Priority,
+            cmd.SubmitterEmail,
+            cmd.SubmitterMemberId,
+            cmd.CommunityId);
+        if (createResult.IsFailure)
+            return createResult.Error;
 
-        var id = await tickets.CreateTicketAsync(cmd.Subject.Trim(), cmd.Category, cmd.Description.Trim(),
-            cmd.SubmitterEmail, cmd.SubmitterMemberId, null, cmd.CommunityId);
-        await uow.SaveChangesAsync(ct);
-        return id;
+        var ticket = createResult.Value;
+        await tickets.AddAsync(ticket, ct);
+        await tickets.UnitOfWork.SaveChangesAsync(ct);
+        await DomainEventDispatch.DispatchPostCommitAsync(ticket, dispatcher, ct);
+        return ticket.Id.Value;
     }
 }
 
 public record UpdateTicketStatusCommand(int Id, int Status, string? AssignedTo, int CommunityId);
 
-public sealed class UpdateTicketStatusHandler(ITicketsRepository tickets, IUnitOfWork uow)
-    : IInteractor<UpdateTicketStatusCommand, Result>
+public sealed class UpdateTicketStatusHandler(
+    IRepository<Ticket, TicketId> tickets,
+    IDomainEventDispatcher dispatcher) : IInteractor<UpdateTicketStatusCommand, Result>
 {
     public async Task<Result> ExecuteAsync(UpdateTicketStatusCommand cmd, CancellationToken ct = default)
     {
@@ -42,11 +48,71 @@ public sealed class UpdateTicketStatusHandler(ITicketsRepository tickets, IUnitO
             return new ValidationError("Status", "Unknown ticket status.");
         if (cmd.CommunityId <= 0)
             return new ValidationError("CommunityId", "Community is required.");
-        var ok = await tickets.UpdateTicketStatusAsync(cmd.Id, cmd.Status, cmd.AssignedTo, cmd.CommunityId);
-        if (!ok)
+
+        var ticket = await tickets.GetByIdAsync(new TicketId(cmd.Id), ct);
+        if (ticket is null || ticket.CommunityId != cmd.CommunityId)
             return new NotFoundError("TicketNotFound", "Ticket not found.");
-        await uow.SaveChangesAsync(ct);
+
+        var transition = ApplyTransition(ticket, (TicketStatus)cmd.Status, cmd.AssignedTo);
+        if (transition.IsFailure)
+            return transition.Error;
+
+        tickets.Update(ticket);
+        await tickets.UnitOfWork.SaveChangesAsync(ct);
+        await DomainEventDispatch.DispatchPostCommitAsync(ticket, dispatcher, ct);
         return Result.Success();
+    }
+
+    private static Result ApplyTransition(Ticket ticket, TicketStatus target, string? assignedTo)
+    {
+        return target switch
+        {
+            TicketStatus.Open => Reopen(ticket),
+            TicketStatus.InProgress => MoveToInProgress(ticket, assignedTo),
+            TicketStatus.Resolved => Resolve(ticket),
+            TicketStatus.Closed => Close(ticket),
+            _ => new ValidationError("Status", "Unknown ticket status."),
+        };
+    }
+
+    private static Result Reopen(Ticket ticket)
+    {
+        if (ticket.Status == TicketStatus.Open)
+            return Result.Success();
+        if (ticket.Status == TicketStatus.Closed)
+            return new ValidationError("Status", "Closed tickets cannot be reopened.");
+        if (ticket.Status == TicketStatus.Resolved)
+            return ticket.Reopen();
+        return new ValidationError("Status", "Only a resolved ticket can be reopened.");
+    }
+
+    private static Result MoveToInProgress(Ticket ticket, string? assignedTo)
+    {
+        if (ticket.Status == TicketStatus.Closed)
+            return new ValidationError("Status", "Closed tickets cannot be reopened.");
+
+        if (ticket.Status == TicketStatus.Resolved)
+        {
+            var reopen = ticket.Reopen();
+            if (reopen.IsFailure)
+                return reopen.Error;
+        }
+
+        return ticket.Assign(assignedTo);
+    }
+
+    private static Result Resolve(Ticket ticket)
+    {
+        if (ticket.Status == TicketStatus.Resolved)
+            return Result.Success();
+        return ticket.Resolve(DateTime.UtcNow);
+    }
+
+    private static Result Close(Ticket ticket)
+    {
+        if (ticket.Status == TicketStatus.Closed)
+            return Result.Success();
+        return ticket.Close();
     }
 }
 
@@ -54,8 +120,10 @@ public record SubmitContactCommand(string Name, string Email, string Message, in
 
 public record ContactResult(int MessageId, int TicketId);
 
-public sealed class SubmitContactHandler(ITicketsRepository tickets, IUnitOfWork uow)
-    : IInteractor<SubmitContactCommand, Result<ContactResult>>
+public sealed class SubmitContactHandler(
+    IRepository<Ticket, TicketId> tickets,
+    IContactMessagesRepository contactMessages,
+    IDomainEventDispatcher dispatcher) : IInteractor<SubmitContactCommand, Result<ContactResult>>
 {
     public async Task<Result<ContactResult>> ExecuteAsync(SubmitContactCommand cmd, CancellationToken ct = default)
     {
@@ -66,11 +134,26 @@ public sealed class SubmitContactHandler(ITicketsRepository tickets, IUnitOfWork
         if (string.IsNullOrWhiteSpace(cmd.Message))
             return new ValidationError("Message", "Message is required.");
 
-        var subject = $"Contact from {cmd.Name}";
-        var ticketId = await tickets.CreateGeneralTicketFromContactAsync(
-            subject, cmd.Message.Trim(), cmd.Email.Trim(), cmd.CommunityId);
-        var messageId = await tickets.CreateContactMessageAsync(cmd.Name, cmd.Email, cmd.Message, ticketId);
-        await uow.SaveChangesAsync(ct);
-        return new ContactResult(messageId, ticketId);
+        var name = cmd.Name.Trim();
+        var email = cmd.Email.Trim();
+        var message = cmd.Message.Trim();
+
+        var createResult = Ticket.Create(
+            $"Contact from {name}",
+            TicketCategory.GeneralInquiry,
+            message,
+            TicketPriority.Normal,
+            email,
+            submitterMemberId: null,
+            cmd.CommunityId);
+        if (createResult.IsFailure)
+            return createResult.Error;
+
+        var ticket = createResult.Value;
+        await tickets.AddAsync(ticket, ct);
+        var messageId = await contactMessages.AddAsync(name, email, message, ticket.Id, ct);
+        await tickets.UnitOfWork.SaveChangesAsync(ct);
+        await DomainEventDispatch.DispatchPostCommitAsync(ticket, dispatcher, ct);
+        return new ContactResult(messageId, ticket.Id.Value);
     }
 }

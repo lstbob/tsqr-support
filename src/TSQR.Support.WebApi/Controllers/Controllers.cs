@@ -5,6 +5,7 @@ using TSQR.Common.Interactors;
 using TSQR.Common.Results;
 using TSQR.Support.Application.Commands;
 using TSQR.Support.Application.Queries;
+using TSQR.Support.Domain;
 using TSQR.Support.WebApi.Controllers.Dtos;
 using TSQR.Support.WebApi.Security;
 
@@ -138,7 +139,8 @@ public sealed class TicketsController(
                 req.Description,
                 currentUser.Email,
                 currentUser.UserId,
-                currentUser.CommunityId),
+                currentUser.CommunityId,
+                req.Priority ?? (int)TicketPriority.Normal),
             ct);
         return result.IsSuccess
             ? Ok(new SubmitTicketResponse(result.Value, "Open"))

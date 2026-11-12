@@ -69,7 +69,8 @@ builder
 builder.Services.AddOpenApi();
 builder.Services.AddSupportApplication();
 
-builder.Services.AddScoped<ITicketsRepository, TicketsRepository>();
+builder.Services.AddScoped<IRepository<Ticket, TicketId>, TicketRepository>();
+builder.Services.AddScoped<IContactMessagesRepository, ContactMessagesRepository>();
 builder.Services.AddScoped<IIncidentRepository, IncidentRepository>();
 builder.Services.AddScoped<ISupportQueries, SupportQueries>();
 
@@ -80,6 +81,21 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     IPostCommitDomainEventHandler<IncidentResolvedDomainEvent>,
     IncidentResolvedNotificationHandler>();
+builder.Services.AddScoped<
+    IPostCommitDomainEventHandler<TicketCreatedDomainEvent>,
+    TicketEventNotificationHandler<TicketCreatedDomainEvent>>();
+builder.Services.AddScoped<
+    IPostCommitDomainEventHandler<TicketAssignedDomainEvent>,
+    TicketEventNotificationHandler<TicketAssignedDomainEvent>>();
+builder.Services.AddScoped<
+    IPostCommitDomainEventHandler<TicketResolvedDomainEvent>,
+    TicketEventNotificationHandler<TicketResolvedDomainEvent>>();
+builder.Services.AddScoped<
+    IPostCommitDomainEventHandler<TicketReopenedDomainEvent>,
+    TicketEventNotificationHandler<TicketReopenedDomainEvent>>();
+builder.Services.AddScoped<
+    IPostCommitDomainEventHandler<TicketClosedDomainEvent>,
+    TicketEventNotificationHandler<TicketClosedDomainEvent>>();
 
 var connectionString =
     builder.Configuration.GetConnectionString("DefaultConnection")

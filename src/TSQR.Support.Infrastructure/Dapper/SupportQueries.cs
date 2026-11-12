@@ -30,7 +30,7 @@ public sealed class SupportQueries(ISqlUnitOfWork uow) : ISupportQueries
     public async Task<IReadOnlyList<TicketListItemRow>> ListTicketsAsync(
         int? status, bool recent, int communityId, CancellationToken ct = default)
     {
-        var sql = "SELECT Id, Subject, Category, Status, SubmitterEmail, AssignedTo, ReportedAt, ResolvedAt, Summary FROM Tickets WHERE CommunityId = @CommunityId";
+        var sql = "SELECT Id, Subject, Category, Status, Priority, SubmitterEmail, AssignedTo, ReportedAt, ResolvedAt, Summary FROM Tickets WHERE CommunityId = @CommunityId";
         if (status is > 0)
             sql += " AND Status = @Status";
         else if (recent)
@@ -44,7 +44,7 @@ public sealed class SupportQueries(ISqlUnitOfWork uow) : ISupportQueries
     public async Task<TicketDetailRow?> GetTicketAsync(int id, int communityId, CancellationToken ct = default)
     {
         return await uow.Connection.QuerySingleOrDefaultAsync<TicketDetailRow>(
-            "SELECT Id, Subject, Category, Status, SubmitterEmail, SubmitterMemberId, AssignedTo, ReportedAt, ResolvedAt, Description, Summary FROM Tickets WHERE Id = @Id AND CommunityId = @CommunityId",
+            "SELECT Id, Subject, Category, Status, Priority, SubmitterEmail, SubmitterMemberId, AssignedTo, ReportedAt, ResolvedAt, Description, Summary FROM Tickets WHERE Id = @Id AND CommunityId = @CommunityId",
             new { Id = id, CommunityId = communityId });
     }
 
