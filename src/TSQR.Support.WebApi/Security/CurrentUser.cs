@@ -12,9 +12,9 @@ public interface ICurrentUser
 }
 
 /// <summary>
-/// Reads the caller identity from the validated JWT. Until tsqr-autheo#6
-/// standardizes the <c>mbr</c> claim, support adopts
-/// <c>MemberId == User.Id == Sub</c>. Tokens that do not carry a
+/// Reads the caller identity from the validated JWT. <c>sub</c> is the
+/// canonical cross-service identity (<c>MemberId == User.Id == Sub</c>); the
+/// retired <c>mbr</c> claim is never read. Tokens that do not carry a
 /// <c>communityId</c> claim fall back to the single-community default.
 /// </summary>
 public sealed class CurrentUser(IHttpContextAccessor accessor) : ICurrentUser

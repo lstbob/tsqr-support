@@ -34,8 +34,8 @@ CREATE TABLE IF NOT EXISTS Tickets (
     Category          INTEGER NOT NULL,           -- 1=BugReport, 2=FeatureRequest, 3=AccessIssue, 4=GeneralInquiry
     Status            INTEGER NOT NULL DEFAULT 1, -- 1=Open, 2=InProgress, 3=Resolved
     SubmitterEmail    VARCHAR(200) NULL,
-    -- Auth user id (JWT sub). Support adopts MemberId == User.Id == Sub until
-    -- tsqr-autheo#6 standardizes the `mbr` claim across services.
+    -- Auth user id (JWT sub). Cross-service identity is
+    -- MemberId == User.Id == Sub; the `mbr` claim is retired.
     SubmitterMemberId UUID NULL,
     AssignedTo        VARCHAR(200) NULL,
     ReportedAt        TIMESTAMP NOT NULL DEFAULT now(),
