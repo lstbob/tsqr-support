@@ -2,13 +2,29 @@ using TSQR.Support.Domain;
 
 namespace TSQR.Support.Application.Queries;
 
-public record ListAppsQuery;
-public record ListServiceStatusesQuery;
-public record ListIncidentsQuery(int CommunityId);
-public record ListTicketsQuery(int? Status, bool Recent, int CommunityId);
+public record ListAppsQuery(
+    int Page = Pagination.DefaultPage,
+    int PageSize = Pagination.DefaultPageSize);
+public record ListServiceStatusesQuery(
+    int Page = Pagination.DefaultPage,
+    int PageSize = Pagination.DefaultPageSize);
+public record ListIncidentsQuery(
+    int CommunityId,
+    int Page = Pagination.DefaultPage,
+    int PageSize = Pagination.DefaultPageSize);
+public record ListTicketsQuery(
+    int? Status,
+    bool Recent,
+    int CommunityId,
+    int Page = Pagination.DefaultPage,
+    int PageSize = Pagination.DefaultPageSize);
 public record GetTicketQuery(int Id, int CommunityId);
-public record ListTeamQuery;
-public record GetAboutContentQuery;
+public record ListTeamQuery(
+    int Page = Pagination.DefaultPage,
+    int PageSize = Pagination.DefaultPageSize);
+public record GetAboutContentQuery(
+    int Page = Pagination.DefaultPage,
+    int PageSize = Pagination.DefaultPageSize);
 
 public record AppDto(int Id, string Name, string Description, string Status);
 public record ServiceStatusDto(int Id, string Name, string State, string StateLabel, decimal UptimePercent30d, string? Summary, string DisplayLine);

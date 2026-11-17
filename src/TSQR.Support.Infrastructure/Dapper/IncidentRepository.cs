@@ -12,25 +12,32 @@ public sealed class IncidentRepository(ISqlUnitOfWork uow) : IIncidentRepository
         var row = await uow.Connection.QuerySingleOrDefaultAsync<IncidentRecord>(
             """
             SELECT Id, OccurredOn, ServiceName, DurationMinutes, Status,
-                   Description, AssignedTeam, Findings, ResolvedAt, CommunityId
+                   Description, AssignedTeam, Findings, ResolvedAt, CommunityId,
+                   xmin::text::bigint AS RowVersion
             FROM Incidents
-            WHERE Id = @Id AND CommunityId = @CommunityId
+            WHERE Id = @Id
+              AND CommunityId = @CommunityId
+              AND DeletedAt IS NULL
             """,
             new { Id = id.Value, CommunityId = communityId });
 
-        return row is null
-            ? null
-            : Incident.Rehydrate(
-                row.Id,
-                row.OccurredOn,
-                row.ServiceName,
-                row.DurationMinutes,
-                (IncidentStatus)row.Status,
-                row.Description,
-                row.AssignedTeam,
-                row.Findings,
-                row.ResolvedAt,
-                row.CommunityId);
+        if (row is null)
+            return null;
+
+        var incident = Incident.Rehydrate(
+            row.Id,
+            row.OccurredOn,
+            row.ServiceName,
+            row.DurationMinutes,
+            (IncidentStatus)row.Status,
+            row.Description,
+            row.AssignedTeam,
+            row.Findings,
+            row.ResolvedAt,
+            row.CommunityId);
+
+        incident.SetRowVersion(row.RowVersion);
+        return incident;
     }
 
     public async Task<int> AddAsync(Incident incident, CancellationToken cancellationToken = default)
@@ -58,13 +65,17 @@ public sealed class IncidentRepository(ISqlUnitOfWork uow) : IIncidentRepository
                 incident.CommunityId,
             });
 
+        if (id <= 0)
+            throw new InvalidOperationException("Failed to persist the incident.");
+
         incident.SetAssignedId(new IncidentId(id));
+        incident.SetRowVersion(await GetRowVersionAsync(id));
         return id;
     }
 
     public async Task UpdateAsync(Incident incident, CancellationToken cancellationToken = default)
     {
-        await uow.Connection.ExecuteAsync(
+        var newRowVersion = await uow.Connection.ExecuteScalarAsync<long>(
             """
             UPDATE Incidents
             SET OccurredOn = @OccurredOn,
@@ -75,7 +86,11 @@ public sealed class IncidentRepository(ISqlUnitOfWork uow) : IIncidentRepository
                 AssignedTeam = @AssignedTeam,
                 Findings = @Findings,
                 ResolvedAt = @ResolvedAt
-            WHERE Id = @Id AND CommunityId = @CommunityId
+            WHERE Id = @Id
+              AND CommunityId = @CommunityId
+              AND DeletedAt IS NULL
+              AND xmin::text::bigint = @RowVersion
+            RETURNING xmin::text::bigint
             """,
             new
             {
@@ -89,8 +104,19 @@ public sealed class IncidentRepository(ISqlUnitOfWork uow) : IIncidentRepository
                 incident.Findings,
                 incident.ResolvedAt,
                 incident.CommunityId,
+                incident.RowVersion,
             });
+
+        if (newRowVersion == 0)
+            throw new ConcurrencyConflictException("Incidents");
+
+        incident.SetRowVersion(newRowVersion);
     }
+
+    private Task<long> GetRowVersionAsync(int id) =>
+        uow.Connection.ExecuteScalarAsync<long>(
+            "SELECT xmin::text::bigint FROM Incidents WHERE Id = @Id",
+            new { Id = id });
 
     private sealed class IncidentRecord
     {
@@ -104,5 +130,6 @@ public sealed class IncidentRepository(ISqlUnitOfWork uow) : IIncidentRepository
         public string? Findings { get; set; }
         public DateTime? ResolvedAt { get; set; }
         public int CommunityId { get; set; }
+        public long RowVersion { get; set; }
     }
 }

@@ -12,28 +12,34 @@ public sealed class TicketRepository(ISqlUnitOfWork uow) : IRepository<Ticket, T
             """
             SELECT Id, Subject, Category, Description, Priority, Status,
                    SubmitterEmail, SubmitterMemberId, AssignedTo,
-                   ReportedAt, ResolvedAt, Summary, CommunityId
+                   ReportedAt, ResolvedAt, Summary, CommunityId,
+                   xmin::text::bigint AS RowVersion
             FROM Tickets
             WHERE Id = @Id
+              AND DeletedAt IS NULL
             """,
             new { Id = id.Value });
 
-        return row is null
-            ? null
-            : Ticket.Rehydrate(
-                row.Id,
-                row.Subject,
-                (TicketCategory)row.Category,
-                row.Description,
-                (TicketPriority)row.Priority,
-                (TicketStatus)row.Status,
-                row.SubmitterEmail,
-                row.SubmitterMemberId,
-                row.AssignedTo,
-                row.ReportedAt,
-                row.ResolvedAt,
-                row.Summary,
-                row.CommunityId);
+        if (row is null)
+            return null;
+
+        var ticket = Ticket.Rehydrate(
+            row.Id,
+            row.Subject,
+            (TicketCategory)row.Category,
+            row.Description,
+            (TicketPriority)row.Priority,
+            (TicketStatus)row.Status,
+            row.SubmitterEmail,
+            row.SubmitterMemberId,
+            row.AssignedTo,
+            row.ReportedAt,
+            row.ResolvedAt,
+            row.Summary,
+            row.CommunityId);
+
+        ticket.SetRowVersion(row.RowVersion);
+        return ticket;
     }
 
     public async Task AddAsync(Ticket ticket, CancellationToken cancellationToken = default)
@@ -66,12 +72,16 @@ public sealed class TicketRepository(ISqlUnitOfWork uow) : IRepository<Ticket, T
                 ticket.CommunityId,
             });
 
+        if (id <= 0)
+            throw new InvalidOperationException("Failed to persist the support ticket.");
+
         ticket.SetAssignedId(new TicketId(id));
+        ticket.SetRowVersion(await GetRowVersionAsync(id));
     }
 
     public void Update(Ticket ticket)
     {
-        uow.Connection.Execute(
+        var newRowVersion = uow.Connection.ExecuteScalar<long>(
             """
             UPDATE Tickets
             SET Subject = @Subject,
@@ -85,7 +95,11 @@ public sealed class TicketRepository(ISqlUnitOfWork uow) : IRepository<Ticket, T
                 ReportedAt = @ReportedAt,
                 ResolvedAt = @ResolvedAt,
                 Summary = @Summary
-            WHERE Id = @Id AND CommunityId = @CommunityId
+            WHERE Id = @Id
+              AND CommunityId = @CommunityId
+              AND DeletedAt IS NULL
+              AND xmin::text::bigint = @RowVersion
+            RETURNING xmin::text::bigint
             """,
             new
             {
@@ -102,18 +116,43 @@ public sealed class TicketRepository(ISqlUnitOfWork uow) : IRepository<Ticket, T
                 ticket.ResolvedAt,
                 ticket.Summary,
                 ticket.CommunityId,
+                ticket.RowVersion,
             });
+
+        if (newRowVersion == 0)
+            throw new ConcurrencyConflictException("Tickets");
+
+        ticket.SetRowVersion(newRowVersion);
     }
 
     public void Delete(Ticket ticket)
     {
-        uow.Connection.Execute(
-            "DELETE FROM ContactMessages WHERE TicketId = @Id",
-            new { Id = ticket.Id.Value });
-        uow.Connection.Execute(
-            "DELETE FROM Tickets WHERE Id = @Id AND CommunityId = @CommunityId",
-            new { Id = ticket.Id.Value, ticket.CommunityId });
+        var affectedRows = uow.Connection.Execute(
+            """
+            UPDATE Tickets
+            SET DeletedAt = now(),
+                DeletedBy = @DeletedBy
+            WHERE Id = @Id
+              AND CommunityId = @CommunityId
+              AND DeletedAt IS NULL
+              AND xmin::text::bigint = @RowVersion
+            """,
+            new
+            {
+                Id = ticket.Id.Value,
+                ticket.CommunityId,
+                ticket.RowVersion,
+                DeletedBy = "system",
+            });
+
+        if (affectedRows == 0)
+            throw new ConcurrencyConflictException("Tickets");
     }
+
+    private Task<long> GetRowVersionAsync(int id) =>
+        uow.Connection.ExecuteScalarAsync<long>(
+            "SELECT xmin::text::bigint FROM Tickets WHERE Id = @Id",
+            new { Id = id });
 
     private sealed class TicketRecord
     {
@@ -130,5 +169,6 @@ public sealed class TicketRepository(ISqlUnitOfWork uow) : IRepository<Ticket, T
         public DateTime? ResolvedAt { get; set; }
         public string? Summary { get; set; }
         public int CommunityId { get; set; }
+        public long RowVersion { get; set; }
     }
 }
