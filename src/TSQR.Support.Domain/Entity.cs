@@ -4,6 +4,15 @@ public abstract class Entity
 {
     private readonly List<IDomainEvent> _domainEvents = [];
 
+    /// <summary>
+    /// Optimistic concurrency token for the persisted row. Repositories load
+    /// it when an aggregate is rehydrated and require it to match before
+    /// updating or soft-deleting the row.
+    /// </summary>
+    public long RowVersion { get; private set; }
+
+    internal void SetRowVersion(long rowVersion) => RowVersion = rowVersion;
+
     public IReadOnlyList<IDomainEvent> DomainEvents => _domainEvents;
 
     public void AddDomainEvent(IDomainEvent eventItem)

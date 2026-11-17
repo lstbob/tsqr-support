@@ -5,9 +5,10 @@ namespace TSQR.Support.Application.Queries;
 public sealed class ListAppsHandler(ISupportQueries queries)
     : IInteractor<ListAppsQuery, IReadOnlyList<AppDto>>
 {
-    public async Task<IReadOnlyList<AppDto>> ExecuteAsync(ListAppsQuery _, CancellationToken ct = default)
+    public async Task<IReadOnlyList<AppDto>> ExecuteAsync(ListAppsQuery q, CancellationToken ct = default)
     {
-        var rows = await queries.ListAppsAsync(ct);
+        var (page, pageSize) = Pagination.Normalize(q.Page, q.PageSize);
+        var rows = await queries.ListAppsAsync(page, pageSize, ct);
         return rows.Select(r => new AppDto(r.Id, r.Name, r.Description, ((AppStatus)r.Status).ToLabel())).ToList();
     }
 }
@@ -15,9 +16,10 @@ public sealed class ListAppsHandler(ISupportQueries queries)
 public sealed class ListServiceStatusesHandler(ISupportQueries queries)
     : IInteractor<ListServiceStatusesQuery, IReadOnlyList<ServiceStatusDto>>
 {
-    public async Task<IReadOnlyList<ServiceStatusDto>> ExecuteAsync(ListServiceStatusesQuery _, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ServiceStatusDto>> ExecuteAsync(ListServiceStatusesQuery q, CancellationToken ct = default)
     {
-        var rows = await queries.ListServiceStatusesAsync(ct);
+        var (page, pageSize) = Pagination.Normalize(q.Page, q.PageSize);
+        var rows = await queries.ListServiceStatusesAsync(page, pageSize, ct);
         return rows.Select(r =>
         {
             var state = (ServiceState)r.State;
@@ -39,7 +41,8 @@ public sealed class ListIncidentsHandler(ISupportQueries queries)
 {
     public async Task<IReadOnlyList<IncidentDto>> ExecuteAsync(ListIncidentsQuery q, CancellationToken ct = default)
     {
-        var rows = await queries.ListIncidentsAsync(q.CommunityId, ct);
+        var (page, pageSize) = Pagination.Normalize(q.Page, q.PageSize);
+        var rows = await queries.ListIncidentsAsync(q.CommunityId, page, pageSize, ct);
         return rows.Select(r => new IncidentDto(
             r.Id, r.OccurredOn, r.ServiceName, r.DurationMinutes, r.DurationMinutes,
             ((IncidentStatus)r.Status).ToString(),
@@ -53,7 +56,8 @@ public sealed class ListTicketsHandler(ISupportQueries queries)
 {
     public async Task<IReadOnlyList<TicketListItemDto>> ExecuteAsync(ListTicketsQuery q, CancellationToken ct = default)
     {
-        var rows = await queries.ListTicketsAsync(q.Status, q.Recent, q.CommunityId, ct);
+        var (page, pageSize) = Pagination.Normalize(q.Page, q.PageSize);
+        var rows = await queries.ListTicketsAsync(q.Status, q.Recent, q.CommunityId, page, pageSize, ct);
         return rows.Select(r => new TicketListItemDto(
             r.Id, r.Subject,
             ((TicketCategory)r.Category).ToString(), ((TicketCategory)r.Category).ToLabel(),
@@ -84,9 +88,10 @@ public sealed class GetTicketHandler(ISupportQueries queries)
 public sealed class ListTeamHandler(ISupportQueries queries)
     : IInteractor<ListTeamQuery, IReadOnlyList<TeamMemberDto>>
 {
-    public async Task<IReadOnlyList<TeamMemberDto>> ExecuteAsync(ListTeamQuery _, CancellationToken ct = default)
+    public async Task<IReadOnlyList<TeamMemberDto>> ExecuteAsync(ListTeamQuery q, CancellationToken ct = default)
     {
-        var rows = await queries.ListTeamAsync(ct);
+        var (page, pageSize) = Pagination.Normalize(q.Page, q.PageSize);
+        var rows = await queries.ListTeamAsync(page, pageSize, ct);
         return rows.Select(r => new TeamMemberDto(r.Id, r.Initials, r.Name, r.RoleName)).ToList();
     }
 }
@@ -94,9 +99,10 @@ public sealed class ListTeamHandler(ISupportQueries queries)
 public sealed class GetAboutContentHandler(ISupportQueries queries)
     : IInteractor<GetAboutContentQuery, IReadOnlyList<AboutContentDto>>
 {
-    public async Task<IReadOnlyList<AboutContentDto>> ExecuteAsync(GetAboutContentQuery _, CancellationToken ct = default)
+    public async Task<IReadOnlyList<AboutContentDto>> ExecuteAsync(GetAboutContentQuery q, CancellationToken ct = default)
     {
-        var rows = await queries.GetAboutContentAsync(ct);
+        var (page, pageSize) = Pagination.Normalize(q.Page, q.PageSize);
+        var rows = await queries.GetAboutContentAsync(page, pageSize, ct);
         return rows.Select(r => new AboutContentDto(r.Key, r.Value)).ToList();
     }
 }

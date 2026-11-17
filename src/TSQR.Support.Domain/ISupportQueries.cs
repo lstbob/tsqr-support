@@ -1,14 +1,65 @@
 namespace TSQR.Support.Domain;
 
+public static class Pagination
+{
+    public const int DefaultPage = 1;
+    public const int DefaultPageSize = 50;
+    public const int MaxPageSize = 200;
+
+    public static (int Page, int PageSize) Normalize(int page, int pageSize)
+    {
+        var normalizedPage = page < DefaultPage ? DefaultPage : page;
+        var normalizedPageSize = pageSize < 1
+            ? DefaultPageSize
+            : Math.Min(pageSize, MaxPageSize);
+
+        return (normalizedPage, normalizedPageSize);
+    }
+
+    public static int Offset(int page, int pageSize)
+    {
+        var (normalizedPage, normalizedPageSize) = Normalize(page, pageSize);
+        return (normalizedPage - 1) * normalizedPageSize;
+    }
+}
+
 public interface ISupportQueries
 {
-    Task<IReadOnlyList<AppRow>> ListAppsAsync(CancellationToken ct = default);
-    Task<IReadOnlyList<ServiceStatusRow>> ListServiceStatusesAsync(CancellationToken ct = default);
-    Task<IReadOnlyList<IncidentRow>> ListIncidentsAsync(int communityId, CancellationToken ct = default);
-    Task<IReadOnlyList<TicketListItemRow>> ListTicketsAsync(int? status, bool recent, int communityId, CancellationToken ct = default);
+    Task<IReadOnlyList<AppRow>> ListAppsAsync(
+        int page = Pagination.DefaultPage,
+        int pageSize = Pagination.DefaultPageSize,
+        CancellationToken ct = default);
+
+    Task<IReadOnlyList<ServiceStatusRow>> ListServiceStatusesAsync(
+        int page = Pagination.DefaultPage,
+        int pageSize = Pagination.DefaultPageSize,
+        CancellationToken ct = default);
+
+    Task<IReadOnlyList<IncidentRow>> ListIncidentsAsync(
+        int communityId,
+        int page = Pagination.DefaultPage,
+        int pageSize = Pagination.DefaultPageSize,
+        CancellationToken ct = default);
+
+    Task<IReadOnlyList<TicketListItemRow>> ListTicketsAsync(
+        int? status,
+        bool recent,
+        int communityId,
+        int page = Pagination.DefaultPage,
+        int pageSize = Pagination.DefaultPageSize,
+        CancellationToken ct = default);
+
     Task<TicketDetailRow?> GetTicketAsync(int id, int communityId, CancellationToken ct = default);
-    Task<IReadOnlyList<TeamMemberRow>> ListTeamAsync(CancellationToken ct = default);
-    Task<IReadOnlyList<AboutContentRow>> GetAboutContentAsync(CancellationToken ct = default);
+
+    Task<IReadOnlyList<TeamMemberRow>> ListTeamAsync(
+        int page = Pagination.DefaultPage,
+        int pageSize = Pagination.DefaultPageSize,
+        CancellationToken ct = default);
+
+    Task<IReadOnlyList<AboutContentRow>> GetAboutContentAsync(
+        int page = Pagination.DefaultPage,
+        int pageSize = Pagination.DefaultPageSize,
+        CancellationToken ct = default);
 }
 
 public sealed record AppRow(int Id, string Name, string Description, int Status);

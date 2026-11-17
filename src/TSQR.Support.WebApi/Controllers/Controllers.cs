@@ -17,8 +17,11 @@ namespace TSQR.Support.WebApi.Controllers;
 public sealed class AppsController(IInteractor<ListAppsQuery, IReadOnlyList<AppDto>> list) : ControllerBase
 {
     [HttpGet]
-    public async Task<IReadOnlyList<AppDto>> List(CancellationToken ct)
-        => await list.ExecuteAsync(new ListAppsQuery(), ct);
+    public async Task<IReadOnlyList<AppDto>> List(
+        [FromQuery] int page = Pagination.DefaultPage,
+        [FromQuery] int pageSize = Pagination.DefaultPageSize,
+        CancellationToken ct = default)
+        => await list.ExecuteAsync(new ListAppsQuery(page, pageSize), ct);
 }
 
 [ApiController]
@@ -30,12 +33,20 @@ public sealed class UptimeController(
     ICurrentUser currentUser) : ControllerBase
 {
     [HttpGet("services")]
-    public async Task<IReadOnlyList<ServiceStatusDto>> Services(CancellationToken ct)
-        => await listStatuses.ExecuteAsync(new ListServiceStatusesQuery(), ct);
+    public async Task<IReadOnlyList<ServiceStatusDto>> Services(
+        [FromQuery] int page = Pagination.DefaultPage,
+        [FromQuery] int pageSize = Pagination.DefaultPageSize,
+        CancellationToken ct = default)
+        => await listStatuses.ExecuteAsync(new ListServiceStatusesQuery(page, pageSize), ct);
 
     [HttpGet("incidents")]
-    public async Task<IReadOnlyList<IncidentDto>> Incidents(CancellationToken ct)
-        => await listIncidents.ExecuteAsync(new ListIncidentsQuery(currentUser.CommunityId), ct);
+    public async Task<IReadOnlyList<IncidentDto>> Incidents(
+        [FromQuery] int page = Pagination.DefaultPage,
+        [FromQuery] int pageSize = Pagination.DefaultPageSize,
+        CancellationToken ct = default)
+        => await listIncidents.ExecuteAsync(
+            new ListIncidentsQuery(currentUser.CommunityId, page, pageSize),
+            ct);
 }
 
 [ApiController]
@@ -118,8 +129,14 @@ public sealed class TicketsController(
     [HttpGet]
     [AllowAnonymous]
     public async Task<IReadOnlyList<TicketListItemDto>> List(
-        [FromQuery] int? status, [FromQuery] bool recent = false, CancellationToken ct = default)
-        => await list.ExecuteAsync(new ListTicketsQuery(status, recent, currentUser.CommunityId), ct);
+        [FromQuery] int? status,
+        [FromQuery] bool recent = false,
+        [FromQuery] int page = Pagination.DefaultPage,
+        [FromQuery] int pageSize = Pagination.DefaultPageSize,
+        CancellationToken ct = default)
+        => await list.ExecuteAsync(
+            new ListTicketsQuery(status, recent, currentUser.CommunityId, page, pageSize),
+            ct);
 
     [HttpGet("{id}")]
     [AllowAnonymous]
@@ -187,8 +204,11 @@ public sealed class ContactController(
 public sealed class TeamController(IInteractor<ListTeamQuery, IReadOnlyList<TeamMemberDto>> list) : ControllerBase
 {
     [HttpGet]
-    public async Task<IReadOnlyList<TeamMemberDto>> List(CancellationToken ct)
-        => await list.ExecuteAsync(new ListTeamQuery(), ct);
+    public async Task<IReadOnlyList<TeamMemberDto>> List(
+        [FromQuery] int page = Pagination.DefaultPage,
+        [FromQuery] int pageSize = Pagination.DefaultPageSize,
+        CancellationToken ct = default)
+        => await list.ExecuteAsync(new ListTeamQuery(page, pageSize), ct);
 }
 
 [ApiController]
@@ -198,8 +218,11 @@ public sealed class ContentController(IInteractor<GetAboutContentQuery, IReadOnl
     : ControllerBase
 {
     [HttpGet("about-us")]
-    public async Task<IReadOnlyList<AboutContentDto>> AboutUs(CancellationToken ct)
-        => await getAbout.ExecuteAsync(new GetAboutContentQuery(), ct);
+    public async Task<IReadOnlyList<AboutContentDto>> AboutUs(
+        [FromQuery] int page = Pagination.DefaultPage,
+        [FromQuery] int pageSize = Pagination.DefaultPageSize,
+        CancellationToken ct = default)
+        => await getAbout.ExecuteAsync(new GetAboutContentQuery(page, pageSize), ct);
 }
 
 [ApiController]

@@ -11,7 +11,7 @@ public sealed class ContactMessagesRepository(ISqlUnitOfWork uow) : IContactMess
         TicketId ticketId,
         CancellationToken cancellationToken = default)
     {
-        return await uow.Connection.ExecuteScalarAsync<int>(
+        var id = await uow.Connection.ExecuteScalarAsync<int>(
             """
             INSERT INTO ContactMessages (Name, Email, Message, ReceivedAt, TicketId)
             VALUES (@Name, @Email, @Message, now(), @TicketId)
@@ -24,5 +24,10 @@ public sealed class ContactMessagesRepository(ISqlUnitOfWork uow) : IContactMess
                 Message = message,
                 TicketId = ticketId.Value,
             });
+
+        if (id <= 0)
+            throw new InvalidOperationException("Failed to persist the contact message.");
+
+        return id;
     }
 }
