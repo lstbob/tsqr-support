@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TSQR.Common.Authorization;
 using TSQR.Common.Errors;
 using TSQR.Common.Interactors;
 using TSQR.Common.Results;
@@ -51,7 +52,7 @@ public sealed class UptimeController(
 
 [ApiController]
 [Route("api/incidents")]
-[Authorize(Policy = "SupportStaff")]
+[Authorize(Policy = Permissions.SupportManage)]
 public sealed class IncidentsController(
     IInteractor<CreateIncidentCommand, Result<int>> create,
     IInteractor<EscalateIncidentCommand, Result> escalate,
@@ -165,7 +166,7 @@ public sealed class TicketsController(
     }
 
     [HttpPatch("{id}")]
-    [Authorize(Policy = "SupportStaff")]
+    [Authorize(Policy = Permissions.SupportManage)]
     public async Task<IActionResult> Update(int id, UpdateTicketStatusRequest req, CancellationToken ct)
     {
         var result = await update.ExecuteAsync(

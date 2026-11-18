@@ -11,13 +11,6 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddTsqrApiDefaults(options =>
 {
     options.ServiceName = "tsqr-support";
-    options.ConfigureAuthorization = authorization =>
-    {
-        // Support staff may resolve, reassign, or otherwise update tickets.
-        // Community scoping is enforced separately in the repository queries.
-        authorization.AddPolicy("SupportStaff", policy =>
-            policy.RequireRole("Admin", "LocationCoordinator"));
-    };
 });
 
 builder.Services.AddHttpContextAccessor();
