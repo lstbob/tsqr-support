@@ -1,6 +1,6 @@
 namespace TSQR.Support.Domain;
 
-public sealed class TicketId(int value) : ValueObject
+public sealed class TicketId(int value) : ValueObject, IIntegerId
 {
     public int Value => value;
 
