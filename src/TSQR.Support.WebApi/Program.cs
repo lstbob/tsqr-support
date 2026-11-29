@@ -1,5 +1,8 @@
+using Microsoft.AspNetCore.Authorization;
+using TSQR.Common.Authorization;
 using TSQR.Common.Events;
 using TSQR.Common.WebApi;
+using TSQR.Common.WebApi.Authorization;
 using TSQR.Support.Application;
 using TSQR.Support.Domain;
 using TSQR.Support.Infrastructure.Dapper;
@@ -11,6 +14,19 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddTsqrApiDefaults(options =>
 {
     options.ServiceName = "tsqr-support";
+    options.ConfigureAuthorization = authorization =>
+    {
+        var communityPolicy = new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .RequireAssertion(context => CommunityClaim.TryGetCommunityId(context.User, out _))
+            .Build();
+
+        authorization.DefaultPolicy = communityPolicy;
+        authorization.FallbackPolicy = communityPolicy;
+        authorization.AddPolicy(Permissions.SupportManage, policy => policy
+            .Combine(communityPolicy)
+            .AddRequirements(new PermissionRequirement(Permissions.SupportManage)));
+    };
 });
 
 builder.Services.AddHttpContextAccessor();

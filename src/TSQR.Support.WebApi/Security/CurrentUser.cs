@@ -37,13 +37,5 @@ public sealed class CurrentUser(IHttpContextAccessor accessor) : ICurrentUser
         User.FindFirstValue(ClaimTypes.Email)
         ?? User.FindFirstValue(JwtRegisteredClaimNames.Email);
 
-    public int CommunityId
-    {
-        get
-        {
-            var raw = User.FindFirstValue("communityId")
-                ?? User.FindFirstValue("community_id");
-            return int.TryParse(raw, out var id) && id > 0 ? id : 1;
-        }
-    }
+    public int CommunityId => CommunityClaim.TryGetCommunityId(User, out var id) ? id : 1;
 }
