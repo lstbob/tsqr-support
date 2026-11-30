@@ -22,7 +22,8 @@ Feature: Incidents
   @e2e @api @REQ-18
   Scenario: An incident cannot be escalated twice
     Given I have reported an incident for the service "E2E Service C"
-    And I escalate the reported incident
+    When I escalate the reported incident
+    Then the response status is 200
     When I escalate the reported incident
     Then the response status is 400
 

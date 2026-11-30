@@ -17,7 +17,7 @@ Feature: Ticket lifecycle
     Then the response status is 200
     When I send a GET request to the submitted ticket
     Then the response JSON "status" is "Resolved"
-    And the response JSON has "resolvedAt"
+    And the response JSON "resolvedAt" is not null
 
   @e2e @api @REQ-11
   Scenario: An admin closes a resolved ticket
