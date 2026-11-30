@@ -1,0 +1,21 @@
+# Requirements
+
+- REQ-1 (event): When an admin submits a valid ticket through the gateway, the support service shall return status 200 with the id of the new ticket and the status "Open".
+- REQ-2 (unwanted): If a ticket submission has an empty subject, then the support service shall return status 400.
+- REQ-3 (unwanted): If a caller that is not signed in submits a ticket, then the support service shall return status 401.
+- REQ-4 (event): When a caller requests an existing ticket by its id, the support service shall return status 200 with the subject, status, priority and description of the ticket.
+- REQ-5 (unwanted): If a caller requests a ticket id that does not exist, then the support service shall return status 404 with the code "TicketNotFound".
+- REQ-6 (event): When a caller lists tickets with page 1 and page size 2, the support service shall return exactly 2 tickets.
+- REQ-7 (event): When a caller lists tickets with page 2 and page size 2 after page 1, the support service shall return 2 tickets that are not on page 1.
+- REQ-8 (event): When a caller lists tickets with the status filter 2, the support service shall return the ticket that an admin moved to "InProgress".
+- REQ-9 (event): When an admin changes an open ticket to status 2, the support service shall return status 200 and show the ticket status "InProgress".
+- REQ-10 (event): When an admin changes an in-progress ticket to status 3, the support service shall return status 200 and show the ticket status "Resolved" with a resolution time.
+- REQ-11 (event): When an admin changes a resolved ticket to status 4, the support service shall return status 200 and show the ticket status "Closed".
+- REQ-12 (unwanted): If an admin changes an open ticket directly to status 3, then the support service shall return status 400 and keep the ticket status "Open".
+- REQ-13 (unwanted): If a caller that is not signed in changes the status of a ticket, then the support service shall return status 401.
+- REQ-14 (event): When a caller requests /api/uptime/services, the support service shall return status 200 with a list of services that each have a name and a state.
+- REQ-15 (event): When a caller requests /api/support/health, the support service shall return status 200 with the status "ok".
+- REQ-16 (event): When an admin reports an incident, the support service shall return status 200 and list the incident with the status "Investigating" in /api/uptime/incidents.
+- REQ-17 (event): When an admin escalates and then resolves an incident, the support service shall list the incident with the status "Resolved" in /api/uptime/incidents.
+- REQ-18 (unwanted): If an admin escalates an incident that is already ongoing, then the support service shall return status 400.
+- REQ-19 (unwanted): If a caller that is not signed in reports an incident, then the support service shall return status 401.

@@ -70,6 +70,13 @@ public sealed class ApiSteps(ScenarioState state)
         Assert.Equal(value, actual);
     }
 
+    [Then("the response JSON {string} is not null")]
+    public void ThenTheResponseJsonIsNotNull(string jsonPath)
+    {
+        Assert.True(TryResolve(jsonPath, out var element), $"The response JSON has no value at \"{jsonPath}\".");
+        Assert.True(element.ValueKind != JsonValueKind.Null, $"The response JSON value at \"{jsonPath}\" is null.");
+    }
+
     [Then("the response header {string} is {string}")]
     public void ThenTheResponseHeaderIs(string name, string value)
     {
