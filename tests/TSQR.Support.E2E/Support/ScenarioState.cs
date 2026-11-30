@@ -13,4 +13,10 @@ public sealed class ScenarioState
     public JsonDocument? Json { get; set; }
 
     public string? AccessToken { get; set; }
+
+    public int? TicketId { get; set; }
+
+    public int? IncidentId { get; set; }
+
+    public List<int> RememberedTicketIds { get; } = new();
 }
