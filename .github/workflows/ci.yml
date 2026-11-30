@@ -11,7 +11,8 @@ permissions:
 
 jobs:
   ci:
-    uses: lstbob/tsqr-deploy/.github/workflows/dotnet-ci.yml@develop
+    uses: lstbob/tsqr-deploy/.github/workflows/dotnet-ci.yml@main
+    secrets: inherit
     with:
       solution: TSQR.Support.slnx
       dockerfile: Dockerfile

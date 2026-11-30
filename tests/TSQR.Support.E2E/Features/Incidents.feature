@@ -35,3 +35,11 @@ Feature: Incidents
       {"serviceName": "E2E Service D", "durationMinutes": 15, "description": "An incident from the e2e suite.", "assignedTeam": "E2E Support Team"}
       """
     Then the response status is 401
+
+  @e2e @api @REQ-20
+  Scenario: The page size limits the incident list
+    Given I have reported an incident for the service "E2E Service E"
+    And I have reported an incident for the service "E2E Service F"
+    When I send a GET request to "/api/uptime/incidents?page=1&pageSize=1"
+    Then the response status is 200
+    And the response JSON array has 1 items
