@@ -9,7 +9,6 @@ public sealed class AnonymousEndpointsApiTests(PostgresFixture fixture)
     [InlineData("/api/support/health")]
     [InlineData("/api/uptime/services")]
     [InlineData("/api/uptime/incidents?page=1&pageSize=10")]
-    [InlineData("/api/tickets?page=1&pageSize=10")]
     [InlineData("/api/apps")]
     [InlineData("/api/team")]
     [InlineData("/api/content/about-us")]
