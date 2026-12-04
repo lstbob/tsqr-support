@@ -56,8 +56,12 @@ public sealed class ListTicketsHandler(ISupportQueries queries)
 {
     public async Task<IReadOnlyList<TicketListItemDto>> ExecuteAsync(ListTicketsQuery q, CancellationToken ct = default)
     {
+        if (!q.Reader.CanReadTickets)
+            return [];
+
         var (page, pageSize) = Pagination.Normalize(q.Page, q.PageSize);
-        var rows = await queries.ListTicketsAsync(q.Status, q.Recent, q.CommunityId, page, pageSize, ct);
+        var rows = await queries.ListTicketsAsync(
+            q.Status, q.Recent, q.CommunityId, q.Reader.SubmitterFilter, page, pageSize, ct);
         return rows.Select(r => new TicketListItemDto(
             r.Id, r.Subject,
             ((TicketCategory)r.Category).ToString(), ((TicketCategory)r.Category).ToLabel(),
@@ -73,9 +77,12 @@ public sealed class GetTicketHandler(ISupportQueries queries)
 {
     public async Task<Result<TicketDetailDto>> ExecuteAsync(GetTicketQuery q, CancellationToken ct = default)
     {
-        var r = await queries.GetTicketAsync(q.Id, q.CommunityId, ct);
+        if (!q.Reader.CanReadTickets)
+            return TicketNotFound();
+
+        var r = await queries.GetTicketAsync(q.Id, q.CommunityId, q.Reader.SubmitterFilter, ct);
         if (r is null)
-            return new NotFoundError("TicketNotFound", "Ticket not found.");
+            return TicketNotFound();
         return new TicketDetailDto(
             r.Id, r.Subject,
             ((TicketCategory)r.Category).ToString(), ((TicketCategory)r.Category).ToLabel(),
@@ -83,6 +90,8 @@ public sealed class GetTicketHandler(ISupportQueries queries)
             r.Priority, ((TicketPriority)r.Priority).ToLabel(),
             r.SubmitterEmail, r.SubmitterMemberId, r.AssignedTo, r.ReportedAt, r.ResolvedAt, r.Description, r.Summary);
     }
+
+    private static NotFoundError TicketNotFound() => new("TicketNotFound", "Ticket not found.");
 }
 
 public sealed class ListTeamHandler(ISupportQueries queries)

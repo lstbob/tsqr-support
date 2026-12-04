@@ -35,7 +35,7 @@ public sealed class AuthorizationApiTests(PostgresFixture fixture)
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         var defaultCommunity = await ApiData.GetAsync<List<TicketListItemDto>>(
-            fixture.MemberClient(1), "/api/tickets?page=1&pageSize=100");
+            fixture.StaffClient(1), "/api/tickets?page=1&pageSize=200");
         Assert.DoesNotContain(defaultCommunity, t => t.Subject == subject);
     }
 
@@ -72,6 +72,53 @@ public sealed class AuthorizationApiTests(PostgresFixture fixture)
         });
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_contact_message_without_a_community_claim_is_refused()
+    {
+        var name = ApiData.UniqueName("No community");
+
+        var response = await fixture.AnonymousClient().PostAsJsonAsync(
+            "/api/contact",
+            new { name, email = "visitor@example.org", message = "Please call me back." });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var defaultCommunity = await ApiData.GetAsync<List<TicketListItemDto>>(
+            fixture.StaffClient(1), "/api/tickets?page=1&pageSize=200");
+        Assert.DoesNotContain(defaultCommunity, t => t.Subject == $"Contact from {name}");
+    }
+
+    [Fact]
+    public async Task A_contact_message_with_a_token_without_a_community_claim_is_refused()
+    {
+        var name = ApiData.UniqueName("No community");
+        var client = PostgresFixture.ClientWith(fixture.Factory, fixture.Tokens.Create(null));
+
+        var response = await client.PostAsJsonAsync(
+            "/api/contact",
+            new { name, email = "visitor@example.org", message = "Please call me back." });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var defaultCommunity = await ApiData.GetAsync<List<TicketListItemDto>>(
+            fixture.StaffClient(1), "/api/tickets?page=1&pageSize=200");
+        Assert.DoesNotContain(defaultCommunity, t => t.Subject == $"Contact from {name}");
+    }
+
+    [Fact]
+    public async Task A_contact_message_with_a_community_claim_is_stored_in_that_community()
+    {
+        var communityId = PostgresFixture.NextCommunityId();
+        var name = ApiData.UniqueName("Visitor");
+
+        var response = await fixture.MemberClient(communityId).PostAsJsonAsync(
+            "/api/contact",
+            new { name, email = "visitor@example.org", message = "Please call me back." });
+
+        await ApiData.AssertStatusAsync(HttpStatusCode.OK, response);
+        var tickets = await ApiData.GetAsync<List<TicketListItemDto>>(
+            fixture.StaffClient(communityId), "/api/tickets?page=1&pageSize=50");
+        Assert.Contains(tickets, t => t.Subject == $"Contact from {name}");
     }
 
     [Fact]

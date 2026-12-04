@@ -12,13 +12,20 @@ public record ListIncidentsQuery(
     int CommunityId,
     int Page = Pagination.DefaultPage,
     int PageSize = Pagination.DefaultPageSize);
+public sealed record TicketReader(Guid? MemberId, bool CanManage)
+{
+    public bool CanReadTickets => CanManage || MemberId is not null;
+
+    public Guid? SubmitterFilter => CanManage ? null : MemberId;
+}
 public record ListTicketsQuery(
     int? Status,
     bool Recent,
     int CommunityId,
+    TicketReader Reader,
     int Page = Pagination.DefaultPage,
     int PageSize = Pagination.DefaultPageSize);
-public record GetTicketQuery(int Id, int CommunityId);
+public record GetTicketQuery(int Id, int CommunityId, TicketReader Reader);
 public record ListTeamQuery(
     int Page = Pagination.DefaultPage,
     int PageSize = Pagination.DefaultPageSize);
@@ -40,6 +47,28 @@ public record IncidentDto(
     string AssignedTeam,
     string? Findings,
     DateTime? ResolvedAt);
+public record PublicIncidentDto(
+    int Id,
+    DateTime OccurredOn,
+    string ServiceName,
+    int DurationMinutes,
+    int DurationDisplay,
+    string Status,
+    string StatusLabel,
+    string Description,
+    DateTime? ResolvedAt)
+{
+    public static PublicIncidentDto From(IncidentDto incident) => new(
+        incident.Id,
+        incident.OccurredOn,
+        incident.ServiceName,
+        incident.DurationMinutes,
+        incident.DurationDisplay,
+        incident.Status,
+        incident.StatusLabel,
+        incident.Description,
+        incident.ResolvedAt);
+}
 public record TicketListItemDto(int Id, string Subject, string Category, string CategoryLabel, string Status, string StatusLabel, int Priority, string PriorityLabel, string? SubmitterEmail, string? AssignedTo, string? AssignedDisplay, DateTime ReportedAt, DateTime? ResolvedAt, string? Summary);
 public record TicketDetailDto(int Id, string Subject, string Category, string CategoryLabel, string Status, string StatusLabel, int Priority, string PriorityLabel, string? SubmitterEmail, Guid? SubmitterMemberId, string? AssignedTo, DateTime ReportedAt, DateTime? ResolvedAt, string Description, string? Summary);
 public record TeamMemberDto(int Id, string Initials, string Name, string RoleName);

@@ -8,14 +8,14 @@ public interface ICurrentUser
     bool IsAuthenticated { get; }
     Guid? UserId { get; }
     string? Email { get; }
-    int CommunityId { get; }
+    int? CommunityId { get; }
 }
 
 /// <summary>
 /// Reads the caller identity from the validated JWT. <c>sub</c> is the
 /// canonical cross-service identity (<c>MemberId == User.Id == Sub</c>); the
-/// retired <c>mbr</c> claim is never read. Tokens that do not carry a
-/// <c>communityId</c> claim fall back to the single-community default.
+/// retired <c>mbr</c> claim is never read. Tokens that do not carry a valid
+/// <c>community_id</c> claim have no community.
 /// </summary>
 public sealed class CurrentUser(IHttpContextAccessor accessor) : ICurrentUser
 {
@@ -37,5 +37,5 @@ public sealed class CurrentUser(IHttpContextAccessor accessor) : ICurrentUser
         User.FindFirstValue(ClaimTypes.Email)
         ?? User.FindFirstValue(JwtRegisteredClaimNames.Email);
 
-    public int CommunityId => CommunityClaim.TryGetCommunityId(User, out var id) ? id : 1;
+    public int? CommunityId => CommunityClaim.TryGetCommunityId(User, out var id) ? id : null;
 }
