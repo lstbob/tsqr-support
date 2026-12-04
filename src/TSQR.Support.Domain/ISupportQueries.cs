@@ -45,11 +45,16 @@ public interface ISupportQueries
         int? status,
         bool recent,
         int communityId,
+        Guid? submitterMemberId,
         int page = Pagination.DefaultPage,
         int pageSize = Pagination.DefaultPageSize,
         CancellationToken ct = default);
 
-    Task<TicketDetailRow?> GetTicketAsync(int id, int communityId, CancellationToken ct = default);
+    Task<TicketDetailRow?> GetTicketAsync(
+        int id,
+        int communityId,
+        Guid? submitterMemberId,
+        CancellationToken ct = default);
 
     Task<IReadOnlyList<TeamMemberRow>> ListTeamAsync(
         int page = Pagination.DefaultPage,

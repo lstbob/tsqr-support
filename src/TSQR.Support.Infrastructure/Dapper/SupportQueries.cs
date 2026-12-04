@@ -63,6 +63,7 @@ public sealed class SupportQueries(ISqlUnitOfWork uow) : ISupportQueries
         int? status,
         bool recent,
         int communityId,
+        Guid? submitterMemberId,
         int page = Pagination.DefaultPage,
         int pageSize = Pagination.DefaultPageSize,
         CancellationToken ct = default)
@@ -76,6 +77,9 @@ public sealed class SupportQueries(ISqlUnitOfWork uow) : ISupportQueries
               AND DeletedAt IS NULL
             """;
 
+        if (submitterMemberId is not null)
+            sql += " AND SubmitterMemberId = @SubmitterMemberId";
+
         if (status is > 0)
             sql += " AND Status = @Status";
         else if (recent)
@@ -86,16 +90,24 @@ public sealed class SupportQueries(ISqlUnitOfWork uow) : ISupportQueries
         var paging = Page(page, pageSize);
         var rows = await uow.Connection.QueryAsync<TicketListItemRow>(
             sql,
-            new { Status = status, CommunityId = communityId, paging.PageSize, paging.Offset });
+            new
+            {
+                Status = status,
+                CommunityId = communityId,
+                SubmitterMemberId = submitterMemberId,
+                paging.PageSize,
+                paging.Offset,
+            });
         return rows.ToList();
     }
 
     public async Task<TicketDetailRow?> GetTicketAsync(
         int id,
         int communityId,
+        Guid? submitterMemberId,
         CancellationToken ct = default)
     {
-        return await uow.Connection.QuerySingleOrDefaultAsync<TicketDetailRow>(
+        var sql =
             """
             SELECT Id, Subject, Category, Status, Priority, SubmitterEmail,
                    SubmitterMemberId, AssignedTo, ReportedAt, ResolvedAt,
@@ -104,8 +116,14 @@ public sealed class SupportQueries(ISqlUnitOfWork uow) : ISupportQueries
             WHERE Id = @Id
               AND CommunityId = @CommunityId
               AND DeletedAt IS NULL
-            """,
-            new { Id = id, CommunityId = communityId });
+            """;
+
+        if (submitterMemberId is not null)
+            sql += " AND SubmitterMemberId = @SubmitterMemberId";
+
+        return await uow.Connection.QuerySingleOrDefaultAsync<TicketDetailRow>(
+            sql,
+            new { Id = id, CommunityId = communityId, SubmitterMemberId = submitterMemberId });
     }
 
     public async Task<IReadOnlyList<TeamMemberRow>> ListTeamAsync(

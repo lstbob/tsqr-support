@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TSQR.Common.Authorization;
@@ -11,6 +12,23 @@ using TSQR.Support.WebApi.Controllers.Dtos;
 using TSQR.Support.WebApi.Security;
 
 namespace TSQR.Support.WebApi.Controllers;
+
+internal static class CommunityResults
+{
+    public static ObjectResult Required() =>
+        new(new ErrorResponse("CommunityRequired", "A community_id claim is required."))
+        {
+            StatusCode = StatusCodes.Status403Forbidden,
+        };
+}
+
+internal static class SupportAuthorization
+{
+    public static async Task<bool> CanManageSupportAsync(
+        this IAuthorizationService authorization,
+        ClaimsPrincipal user) =>
+        (await authorization.AuthorizeAsync(user, Permissions.SupportManage)).Succeeded;
+}
 
 [ApiController]
 [Route("api/apps")]
@@ -31,6 +49,7 @@ public sealed class AppsController(IInteractor<ListAppsQuery, IReadOnlyList<AppD
 public sealed class UptimeController(
     IInteractor<ListServiceStatusesQuery, IReadOnlyList<ServiceStatusDto>> listStatuses,
     IInteractor<ListIncidentsQuery, IReadOnlyList<IncidentDto>> listIncidents,
+    IAuthorizationService authorization,
     ICurrentUser currentUser) : ControllerBase
 {
     [HttpGet("services")]
@@ -41,13 +60,23 @@ public sealed class UptimeController(
         => await listStatuses.ExecuteAsync(new ListServiceStatusesQuery(page, pageSize), ct);
 
     [HttpGet("incidents")]
-    public async Task<IReadOnlyList<IncidentDto>> Incidents(
+    public async Task<IActionResult> Incidents(
         [FromQuery] int page = Pagination.DefaultPage,
         [FromQuery] int pageSize = Pagination.DefaultPageSize,
         CancellationToken ct = default)
-        => await listIncidents.ExecuteAsync(
-            new ListIncidentsQuery(currentUser.CommunityId, page, pageSize),
+    {
+        if (currentUser.CommunityId is not { } communityId)
+            return Ok(Array.Empty<PublicIncidentDto>());
+
+        var incidents = await listIncidents.ExecuteAsync(
+            new ListIncidentsQuery(communityId, page, pageSize),
             ct);
+
+        if (await authorization.CanManageSupportAsync(User))
+            return Ok(incidents);
+
+        return Ok(incidents.Select(PublicIncidentDto.From).ToList());
+    }
 }
 
 [ApiController]
@@ -63,6 +92,9 @@ public sealed class IncidentsController(
     [HttpPost]
     public async Task<IActionResult> Create(CreateIncidentRequest req, CancellationToken ct)
     {
+        if (currentUser.CommunityId is not { } communityId)
+            return CommunityResults.Required();
+
         var result = await create.ExecuteAsync(
             new CreateIncidentCommand(
                 req.OccurredOn ?? DateTime.UtcNow,
@@ -70,7 +102,7 @@ public sealed class IncidentsController(
                 req.DurationMinutes,
                 req.Description,
                 req.AssignedTeam,
-                currentUser.CommunityId),
+                communityId),
             ct);
         return result.IsSuccess
             ? Ok(new CreateIncidentResponse(result.Value))
@@ -80,8 +112,11 @@ public sealed class IncidentsController(
     [HttpPatch("{id:int}/escalate")]
     public async Task<IActionResult> Escalate(int id, CancellationToken ct)
     {
+        if (currentUser.CommunityId is not { } communityId)
+            return CommunityResults.Required();
+
         var result = await escalate.ExecuteAsync(
-            new EscalateIncidentCommand(id, currentUser.CommunityId), ct);
+            new EscalateIncidentCommand(id, communityId), ct);
         return result.IsSuccess ? Ok() : ToError(result.Error);
     }
 
@@ -91,8 +126,11 @@ public sealed class IncidentsController(
         UpdateIncidentFindingsRequest req,
         CancellationToken ct)
     {
+        if (currentUser.CommunityId is not { } communityId)
+            return CommunityResults.Required();
+
         var result = await updateFindings.ExecuteAsync(
-            new UpdateIncidentFindingsCommand(id, req.Findings, currentUser.CommunityId), ct);
+            new UpdateIncidentFindingsCommand(id, req.Findings, communityId), ct);
         return result.IsSuccess ? Ok() : ToError(result.Error);
     }
 
@@ -102,11 +140,14 @@ public sealed class IncidentsController(
         ResolveIncidentRequest req,
         CancellationToken ct)
     {
+        if (currentUser.CommunityId is not { } communityId)
+            return CommunityResults.Required();
+
         var result = await resolve.ExecuteAsync(
             new ResolveIncidentCommand(
                 id,
                 req.ResolvedAt ?? DateTime.UtcNow,
-                currentUser.CommunityId),
+                communityId),
             ct);
         return result.IsSuccess ? Ok() : ToError(result.Error);
     }
@@ -125,31 +166,42 @@ public sealed class TicketsController(
     IInteractor<ListTicketsQuery, IReadOnlyList<TicketListItemDto>> list,
     IInteractor<GetTicketQuery, Result<TicketDetailDto>> get,
     IInteractor<UpdateTicketStatusCommand, Result> update,
+    IAuthorizationService authorization,
     ICurrentUser currentUser) : ControllerBase
 {
     [HttpGet]
-    [AllowAnonymous]
-    public async Task<IReadOnlyList<TicketListItemDto>> List(
+    public async Task<ActionResult<IReadOnlyList<TicketListItemDto>>> List(
         [FromQuery] int? status,
         [FromQuery] bool recent = false,
         [FromQuery] int page = Pagination.DefaultPage,
         [FromQuery] int pageSize = Pagination.DefaultPageSize,
         CancellationToken ct = default)
-        => await list.ExecuteAsync(
-            new ListTicketsQuery(status, recent, currentUser.CommunityId, page, pageSize),
+    {
+        if (currentUser.CommunityId is not { } communityId)
+            return CommunityResults.Required();
+
+        var tickets = await list.ExecuteAsync(
+            new ListTicketsQuery(status, recent, communityId, await ReaderAsync(), page, pageSize),
             ct);
+        return Ok(tickets);
+    }
 
     [HttpGet("{id}")]
-    [AllowAnonymous]
     public async Task<ActionResult<TicketDetailDto>> Get(int id, CancellationToken ct)
     {
-        var result = await get.ExecuteAsync(new GetTicketQuery(id, currentUser.CommunityId), ct);
+        if (currentUser.CommunityId is not { } communityId)
+            return CommunityResults.Required();
+
+        var result = await get.ExecuteAsync(new GetTicketQuery(id, communityId, await ReaderAsync()), ct);
         return result.IsSuccess ? Ok(result.Value) : NotFound(new ErrorResponse(result.Error.Code, result.Error.Message));
     }
 
     [HttpPost]
     public async Task<IActionResult> Submit(SubmitTicketRequest req, CancellationToken ct)
     {
+        if (currentUser.CommunityId is not { } communityId)
+            return CommunityResults.Required();
+
         var result = await submit.ExecuteAsync(
             new SubmitTicketCommand(
                 req.Subject,
@@ -157,7 +209,7 @@ public sealed class TicketsController(
                 req.Description,
                 currentUser.Email,
                 currentUser.UserId,
-                currentUser.CommunityId,
+                communityId,
                 req.Priority ?? (int)TicketPriority.Normal),
             ct);
         return result.IsSuccess
@@ -169,10 +221,16 @@ public sealed class TicketsController(
     [Authorize(Policy = Permissions.SupportManage)]
     public async Task<IActionResult> Update(int id, UpdateTicketStatusRequest req, CancellationToken ct)
     {
+        if (currentUser.CommunityId is not { } communityId)
+            return CommunityResults.Required();
+
         var result = await update.ExecuteAsync(
-            new UpdateTicketStatusCommand(id, req.Status, req.AssignedTo, currentUser.CommunityId), ct);
+            new UpdateTicketStatusCommand(id, req.Status, req.AssignedTo, communityId), ct);
         return result.IsSuccess ? Ok() : ToError(result.Error);
     }
+
+    private async Task<TicketReader> ReaderAsync() =>
+        new(currentUser.UserId, await authorization.CanManageSupportAsync(User));
 
     private IActionResult ToError(Error err) => err switch
     {
@@ -191,8 +249,11 @@ public sealed class ContactController(
     [HttpPost]
     public async Task<IActionResult> Submit(SubmitContactRequest req, CancellationToken ct)
     {
+        if (currentUser.CommunityId is not { } communityId)
+            return CommunityResults.Required();
+
         var result = await submit.ExecuteAsync(
-            new SubmitContactCommand(req.Name, req.Email, req.Message, currentUser.CommunityId), ct);
+            new SubmitContactCommand(req.Name, req.Email, req.Message, communityId), ct);
         return result.IsSuccess
             ? Ok(new SubmitContactResponse(result.Value.MessageId, result.Value.TicketId))
             : BadRequest(new ErrorResponse(result.Error.Code, result.Error.Message));

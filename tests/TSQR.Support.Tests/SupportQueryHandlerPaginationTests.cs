@@ -36,7 +36,7 @@ public sealed class SupportQueryHandlerPaginationTests
         var queries = new RecordingSupportQueries();
         var handler = new ListTicketsHandler(queries);
 
-        await handler.ExecuteAsync(new ListTicketsQuery(3, true, 4, 3, 10));
+        await handler.ExecuteAsync(new ListTicketsQuery(3, true, 4, new TicketReader(null, true), 3, 10));
 
         Assert.Equal(3, queries.LastStatus);
         Assert.True(queries.LastRecent);
@@ -110,6 +110,7 @@ public sealed class SupportQueryHandlerPaginationTests
             int? status,
             bool recent,
             int communityId,
+            Guid? submitterMemberId,
             int page = Pagination.DefaultPage,
             int pageSize = Pagination.DefaultPageSize,
             CancellationToken ct = default)
@@ -124,6 +125,7 @@ public sealed class SupportQueryHandlerPaginationTests
         public Task<TicketDetailRow?> GetTicketAsync(
             int id,
             int communityId,
+            Guid? submitterMemberId,
             CancellationToken ct = default) =>
             Task.FromResult<TicketDetailRow?>(null);
 
