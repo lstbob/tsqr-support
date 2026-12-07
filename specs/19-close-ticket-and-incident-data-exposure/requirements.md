@@ -9,4 +9,4 @@
 - REQ-7 (event): When a caller without the support.manage permission lists incidents, the Support service shall return incidents without the findings and assignedTeam fields.
 - REQ-8 (event): When a caller with the support.manage permission lists incidents, the Support service shall return incidents with the findings and assignedTeam fields.
 - REQ-9 (unwanted): If a caller without a valid community_id claim lists incidents, then the Support service shall return HTTP 200 with an empty list.
-- REQ-10 (unwanted): If a caller without a valid community_id claim submits a contact message, then the Support service shall return HTTP 403 and store nothing.
+- REQ-10 (unwanted): If a caller without a valid community_id claim submits a contact message without a positive communityId in the body, then the Support service shall return HTTP 403 and store nothing. (Changed by #48.)

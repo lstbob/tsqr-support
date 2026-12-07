@@ -17,7 +17,8 @@ public record UpdateTicketStatusRequest(
 public record SubmitContactRequest(
     [Required] string Name,
     [Required, EmailAddress] string Email,
-    [Required] string Message);
+    [Required] string Message,
+    int? CommunityId = null);
 
 public record CreateIncidentRequest(
     DateTime? OccurredOn,
