@@ -249,11 +249,12 @@ public sealed class ContactController(
     [HttpPost]
     public async Task<IActionResult> Submit(SubmitContactRequest req, CancellationToken ct)
     {
-        if (currentUser.CommunityId is not { } communityId)
+        var communityId = currentUser.CommunityId ?? (req.CommunityId > 0 ? req.CommunityId : null);
+        if (communityId is not { } id)
             return CommunityResults.Required();
 
         var result = await submit.ExecuteAsync(
-            new SubmitContactCommand(req.Name, req.Email, req.Message, communityId), ct);
+            new SubmitContactCommand(req.Name, req.Email, req.Message, id), ct);
         return result.IsSuccess
             ? Ok(new SubmitContactResponse(result.Value.MessageId, result.Value.TicketId))
             : BadRequest(new ErrorResponse(result.Error.Code, result.Error.Message));
