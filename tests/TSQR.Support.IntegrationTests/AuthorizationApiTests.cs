@@ -122,6 +122,57 @@ public sealed class AuthorizationApiTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task An_anonymous_contact_message_is_stored_in_the_selected_community()
+    {
+        var communityId = PostgresFixture.NextCommunityId();
+        var name = ApiData.UniqueName("Anonymous visitor");
+
+        var response = await fixture.AnonymousClient().PostAsJsonAsync(
+            "/api/contact",
+            new { name, email = "visitor@example.org", message = "Please call me back.", communityId });
+
+        await ApiData.AssertStatusAsync(HttpStatusCode.OK, response);
+        var tickets = await ApiData.GetAsync<List<TicketListItemDto>>(
+            fixture.StaffClient(communityId), "/api/tickets?page=1&pageSize=50");
+        Assert.Contains(tickets, t => t.Subject == $"Contact from {name}");
+    }
+
+    [Fact]
+    public async Task An_anonymous_contact_message_with_a_community_id_below_one_is_refused()
+    {
+        var name = ApiData.UniqueName("Bad community");
+
+        var response = await fixture.AnonymousClient().PostAsJsonAsync(
+            "/api/contact",
+            new { name, email = "visitor@example.org", message = "Please call me back.", communityId = 0 });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var defaultCommunity = await ApiData.GetAsync<List<TicketListItemDto>>(
+            fixture.StaffClient(1), "/api/tickets?page=1&pageSize=200");
+        Assert.DoesNotContain(defaultCommunity, t => t.Subject == $"Contact from {name}");
+    }
+
+    [Fact]
+    public async Task A_contact_message_with_a_community_claim_ignores_the_community_of_the_body()
+    {
+        var claimCommunity = PostgresFixture.NextCommunityId();
+        var bodyCommunity = PostgresFixture.NextCommunityId();
+        var name = ApiData.UniqueName("Member");
+
+        var response = await fixture.MemberClient(claimCommunity).PostAsJsonAsync(
+            "/api/contact",
+            new { name, email = "visitor@example.org", message = "Please call me back.", communityId = bodyCommunity });
+
+        await ApiData.AssertStatusAsync(HttpStatusCode.OK, response);
+        var claimTickets = await ApiData.GetAsync<List<TicketListItemDto>>(
+            fixture.StaffClient(claimCommunity), "/api/tickets?page=1&pageSize=50");
+        var bodyTickets = await ApiData.GetAsync<List<TicketListItemDto>>(
+            fixture.StaffClient(bodyCommunity), "/api/tickets?page=1&pageSize=50");
+        Assert.Contains(claimTickets, t => t.Subject == $"Contact from {name}");
+        Assert.DoesNotContain(bodyTickets, t => t.Subject == $"Contact from {name}");
+    }
+
+    [Fact]
     public async Task A_member_without_the_support_manage_permission_cannot_create_an_incident()
     {
         var communityId = PostgresFixture.NextCommunityId();
