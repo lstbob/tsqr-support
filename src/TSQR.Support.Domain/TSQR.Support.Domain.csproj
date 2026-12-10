@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="TSQR.Common" Version="1.6.0" />
+    <PackageReference Include="TSQR.Common" Version="1.7.0" />
   </ItemGroup>
 
 </Project>
