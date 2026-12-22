@@ -18,6 +18,19 @@ public sealed class SchemaScriptTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task The_ticket_comments_table_exists_after_the_init_scripts_run_a_second_time()
+    {
+        await fixture.ReapplyScriptsAsync();
+
+        await using var connection = new NpgsqlConnection(fixture.ConnectionString);
+        var table = await connection.ExecuteScalarAsync<long>(
+            "SELECT COUNT(*) FROM information_schema.tables WHERE LOWER(table_name) = 'ticketcomments'");
+        Assert.Equal(1, table);
+        var scripts = InfraScripts.SupportScripts(InfraScripts.ResolveDirectory()).Select(Path.GetFileName).ToList();
+        Assert.Contains("42-support-ticket-comments.sql", scripts);
+    }
+
+    [Fact]
     public async Task The_support_database_was_created_from_the_tsqr_deploy_support_init_scripts()
     {
         var directory = InfraScripts.ResolveDirectory();

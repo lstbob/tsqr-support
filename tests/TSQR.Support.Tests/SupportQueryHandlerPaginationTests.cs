@@ -147,6 +147,15 @@ public sealed class SupportQueryHandlerPaginationTests
             return Task.FromResult<IReadOnlyList<AboutContentRow>>([]);
         }
 
+        public Task<IReadOnlyList<TicketCommentRow>> ListTicketCommentsAsync(
+            int ticketId,
+            int communityId,
+            Guid? submitterMemberId,
+            int page = Pagination.DefaultPage,
+            int pageSize = Pagination.DefaultPageSize,
+            CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<TicketCommentRow>>([]);
+
         private void Record(int page, int pageSize)
         {
             LastPage = page;

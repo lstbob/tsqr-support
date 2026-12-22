@@ -187,6 +187,15 @@ public sealed class TicketVisibilityHandlerTests
             return Task.FromResult(DetailRow);
         }
 
+        public Task<IReadOnlyList<TicketCommentRow>> ListTicketCommentsAsync(
+            int ticketId,
+            int communityId,
+            Guid? submitterMemberId,
+            int page = Pagination.DefaultPage,
+            int pageSize = Pagination.DefaultPageSize,
+            CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<TicketCommentRow>>([]);
+
         public Task<IReadOnlyList<AppRow>> ListAppsAsync(
             int page = Pagination.DefaultPage,
             int pageSize = Pagination.DefaultPageSize,
