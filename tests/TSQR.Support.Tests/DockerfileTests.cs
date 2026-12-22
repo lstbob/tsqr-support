@@ -34,6 +34,25 @@ public class DockerfileTests
     }
 
     [Fact]
+    public void RuntimeStage_DeclaresAttachmentVolume()
+    {
+        var stage = ReadStage("runtime");
+
+        Assert.Contains(stage, line =>
+            Regex.IsMatch(line, @"^\s*VOLUME\s", RegexOptions.IgnoreCase)
+            && line.Contains("/var/lib/tsqr-support/attachments"));
+    }
+
+    [Fact]
+    public void RuntimeStage_SetsAttachmentRootPathEnv()
+    {
+        var stage = ReadStage("runtime");
+
+        Assert.Contains(stage, line =>
+            Regex.IsMatch(line, @"^\s*ENV\s+AttachmentStorage__RootPath[= ]\s*""?/var/lib/tsqr-support/attachments""?\s*$", RegexOptions.IgnoreCase));
+    }
+
+    [Fact]
     public void BuildStage_HasNoUserInstruction()
     {
         var stage = ReadStage("build");
