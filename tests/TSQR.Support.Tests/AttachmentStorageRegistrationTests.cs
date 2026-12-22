@@ -20,15 +20,30 @@ public class AttachmentStorageRegistrationTests
     }
 
     [Fact]
-    public void AddAttachmentStorage_WithRootPath_ResolvesFileSystemStorage()
+    public async Task AddAttachmentStorage_WithRootPath_ResolvesFileSystemStorage()
     {
         var root = Path.Combine(Path.GetTempPath(), "tsqr-reg-" + Guid.NewGuid().ToString("N"));
-        var services = new ServiceCollection();
+        try
+        {
+            var services = new ServiceCollection();
 
-        services.AddAttachmentStorage(Config(root));
+            services.AddAttachmentStorage(Config(root));
 
-        using var provider = services.BuildServiceProvider();
-        Assert.IsType<FileSystemAttachmentStorage>(provider.GetRequiredService<IAttachmentStorage>());
+            using var provider = services.BuildServiceProvider();
+            var storage = provider.GetRequiredService<IAttachmentStorage>();
+            Assert.IsType<FileSystemAttachmentStorage>(storage);
+
+            var key = Guid.NewGuid().ToString("N");
+            await storage.SaveAsync(key, new MemoryStream([1]));
+            Assert.True(File.Exists(Path.Combine(root, key)));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
+        }
     }
 
     [Theory]
