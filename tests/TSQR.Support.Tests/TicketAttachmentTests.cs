@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using TSQR.Common.Errors;
+using TSQR.Common.Results;
 using TSQR.Support.Domain;
 
 namespace TSQR.Support.Tests;
