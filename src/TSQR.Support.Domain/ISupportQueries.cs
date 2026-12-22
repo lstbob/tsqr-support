@@ -56,6 +56,14 @@ public interface ISupportQueries
         Guid? submitterMemberId,
         CancellationToken ct = default);
 
+    Task<IReadOnlyList<TicketCommentRow>> ListTicketCommentsAsync(
+        int ticketId,
+        int communityId,
+        Guid? submitterMemberId,
+        int page = Pagination.DefaultPage,
+        int pageSize = Pagination.DefaultPageSize,
+        CancellationToken ct = default);
+
     Task<IReadOnlyList<TeamMemberRow>> ListTeamAsync(
         int page = Pagination.DefaultPage,
         int pageSize = Pagination.DefaultPageSize,
@@ -81,5 +89,6 @@ public sealed record IncidentRow(
     DateTime? ResolvedAt);
 public sealed record TicketListItemRow(int Id, string Subject, int Category, int Status, int Priority, string? SubmitterEmail, string? AssignedTo, DateTime ReportedAt, DateTime? ResolvedAt, string? Summary);
 public sealed record TicketDetailRow(int Id, string Subject, int Category, int Status, int Priority, string? SubmitterEmail, Guid? SubmitterMemberId, string? AssignedTo, DateTime ReportedAt, DateTime? ResolvedAt, string Description, string? Summary);
+public sealed record TicketCommentRow(int Id, Guid AuthorMemberId, bool AuthorIsStaff, string Body, DateTime CreatedAt);
 public sealed record TeamMemberRow(int Id, string Initials, string Name, string RoleName);
 public sealed record AboutContentRow(string Key, string Value);

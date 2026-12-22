@@ -122,6 +122,26 @@ public sealed class TicketRepository(ISqlUnitOfWork uow) : IRepository<Ticket, T
         if (newRowVersion == 0)
             throw new ConcurrencyConflictException("Tickets");
 
+        foreach (var comment in ticket.PendingComments)
+        {
+            var commentId = uow.Connection.ExecuteScalar<int>(
+                """
+                INSERT INTO TicketComments (TicketId, AuthorMemberId, AuthorIsStaff, Body, CreatedAt)
+                VALUES (@TicketId, @AuthorMemberId, @AuthorIsStaff, @Body, @CreatedAt)
+                RETURNING Id
+                """,
+                new
+                {
+                    TicketId = ticket.Id.Value,
+                    comment.AuthorMemberId,
+                    comment.AuthorIsStaff,
+                    comment.Body,
+                    comment.CreatedAt,
+                });
+            comment.SetAssignedId(new CommentId(commentId));
+        }
+
+        ticket.ClearPendingComments();
         ticket.SetRowVersion(newRowVersion);
     }
 

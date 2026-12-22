@@ -10,6 +10,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IInteractor<SubmitTicketCommand, Result<int>>, SubmitTicketHandler>();
         services.AddScoped<IInteractor<UpdateTicketStatusCommand, Result>, UpdateTicketStatusHandler>();
+        services.AddScoped<IInteractor<AddTicketCommentCommand, Result<int>>, AddTicketCommentHandler>();
         services.AddScoped<IInteractor<SubmitContactCommand, Result<ContactResult>>, SubmitContactHandler>();
         services.AddScoped<IInteractor<CreateIncidentCommand, Result<int>>, CreateIncidentHandler>();
         services.AddScoped<IInteractor<EscalateIncidentCommand, Result>, EscalateIncidentHandler>();
@@ -21,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<IInteractor<ListIncidentsQuery, IReadOnlyList<IncidentDto>>, ListIncidentsHandler>();
         services.AddScoped<IInteractor<ListTicketsQuery, IReadOnlyList<TicketListItemDto>>, ListTicketsHandler>();
         services.AddScoped<IInteractor<GetTicketQuery, Result<TicketDetailDto>>, GetTicketHandler>();
+        services.AddScoped<IInteractor<ListTicketCommentsQuery, Result<IReadOnlyList<TicketCommentDto>>>, ListTicketCommentsHandler>();
         services.AddScoped<IInteractor<ListTeamQuery, IReadOnlyList<TeamMemberDto>>, ListTeamHandler>();
         services.AddScoped<IInteractor<GetAboutContentQuery, IReadOnlyList<AboutContentDto>>, GetAboutContentHandler>();
         return services;
