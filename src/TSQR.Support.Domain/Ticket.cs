@@ -27,6 +27,10 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
     public int CommunityId { get; private set; }
 
     private readonly List<Comment> _pendingComments = [];
+    private readonly List<Attachment> _attachments = [];
+    public IReadOnlyList<Attachment> Attachments => _attachments.AsReadOnly();
+
+
     private bool _submitted;
 
     public IReadOnlyList<Comment> PendingComments => _pendingComments;
@@ -179,6 +183,25 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
         ResolvedAt = resolvedAt;
         AddDomainEvent(new TicketResolvedDomainEvent(Id, resolvedAt, CommunityId));
         return Result.Success();
+    }
+
+    public Result<Attachment> AddAttachment(
+        string fileName,
+        string contentType,
+        long sizeBytes,
+        ReadOnlySpan<byte> leadingBytes,
+        DateTime? uploadedAt = null)
+    {
+        if (Status == TicketStatus.Closed)
+            return new ValidationError("Status", "Closed tickets cannot receive attachments.");
+
+        var created = Attachment.Create(
+            fileName, contentType, sizeBytes, leadingBytes, uploadedAt ?? DateTime.UtcNow);
+        if (created.IsFailure)
+            return created;
+
+        _attachments.Add(created.Value);
+        return created;
     }
 
     public Result Reopen()

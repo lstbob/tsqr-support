@@ -8,6 +8,7 @@ using TSQR.Support.Domain;
 using TSQR.Support.Infrastructure.Dapper;
 using TSQR.Support.WebApi.Notifications;
 using TSQR.Support.WebApi.Security;
+using TSQR.Support.WebApi.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -38,6 +39,7 @@ builder.Services.AddScoped<IRepository<Ticket, TicketId>, TicketRepository>();
 builder.Services.AddScoped<IContactMessagesRepository, ContactMessagesRepository>();
 builder.Services.AddScoped<IIncidentRepository, IncidentRepository>();
 builder.Services.AddScoped<ISupportQueries, SupportQueries>();
+builder.Services.AddAttachmentStorage(builder.Configuration);
 
 builder.Services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
 builder.Services.AddScoped<
