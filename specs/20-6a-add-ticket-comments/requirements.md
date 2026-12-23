@@ -11,4 +11,4 @@
 - REQ-9 (unwanted): If the ticket does not exist or belongs to another community, then the Support service shall return HTTP 404 with the code TicketNotFound when a comment is posted or listed.
 - REQ-10 (unwanted): If a signed-in caller's token has no valid community_id claim, then the Support service shall return HTTP 403 when the caller posts or lists ticket comments.
 - REQ-11 (event): When a comment is added to a ticket, the Support service shall leave the ticket's status, assignee and resolution time unchanged.
-- REQ-12 (ubiquitous): The Support service shall store ticket comments in a TicketComments table that the tsqr-deploy support init script 42-support-ticket-comments.sql creates and that the init scripts can create again without error.
+- REQ-12 (ubiquitous): The Support service shall store ticket comments in a TicketComments table that the tsqr-deploy migration 0002_ticket_comments.sql creates and that can be applied again without error.
