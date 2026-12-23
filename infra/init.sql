@@ -65,20 +65,6 @@ CREATE TABLE IF NOT EXISTS Tickets (
     CONSTRAINT CK_Tickets_CommunityId CHECK (CommunityId > 0)
 );
 
--- Ticket comments
-CREATE TABLE IF NOT EXISTS TicketComments (
-    Id             SERIAL PRIMARY KEY,
-    TicketId       INTEGER NOT NULL REFERENCES Tickets(Id),
-    AuthorMemberId UUID NOT NULL,
-    Body           TEXT NOT NULL,
-    CreatedAt      TIMESTAMP NOT NULL DEFAULT now(),
-    CONSTRAINT CK_TicketComments_Body
-        CHECK (length(btrim(Body)) > 0 AND length(Body) <= 2000)
-);
-
-CREATE INDEX IF NOT EXISTS IX_TicketComments_TicketId_CreatedAt
-    ON TicketComments (TicketId, CreatedAt, Id);
-
 -- Contact messages (linked to auto-created General Inquiry ticket)
 CREATE TABLE IF NOT EXISTS ContactMessages (
     Id        SERIAL PRIMARY KEY,

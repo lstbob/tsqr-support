@@ -58,16 +58,38 @@ internal static class InfraScripts
         return scripts;
     }
 
+    public static IReadOnlyList<string> MigrationScripts(string infraDirectory)
+    {
+        var directory = Path.GetFullPath(Path.Combine(infraDirectory, "..", "migrations", "tsqr_support"));
+        if (!Directory.Exists(directory))
+            return [];
+
+        return Directory.GetFiles(directory, "*.sql")
+            .Where(path => System.Text.RegularExpressions.Regex.IsMatch(
+                Path.GetFileName(path), @"^\d{4}_.*\.sql$"))
+            .OrderBy(Path.GetFileName, StringComparer.Ordinal)
+            .ToList();
+    }
+
     public static async Task ApplyAsync(PostgreSqlContainer container)
     {
-        foreach (var path in SupportScripts(ResolveDirectory()))
-        {
-            var result = await container.ExecScriptAsync(
-                "\\set ON_ERROR_STOP on\n" + await File.ReadAllTextAsync(path));
-            if (result.ExitCode != 0)
-                throw new InvalidOperationException(
-                    $"Init script {Path.GetFileName(path)} failed: {result.Stderr}");
-        }
+        var infra = ResolveDirectory();
+        foreach (var path in SupportScripts(infra))
+            await RunAsync(container, path, await File.ReadAllTextAsync(path));
+
+        foreach (var path in MigrationScripts(infra))
+            await RunAsync(container, path,
+                "\\connect tsqr_support\n"
+                + "CREATE TABLE IF NOT EXISTS \"_SchemaVersions\" (schemaversionsid SERIAL PRIMARY KEY, scriptname VARCHAR(255) NOT NULL UNIQUE, applied TIMESTAMP NOT NULL DEFAULT now());\n"
+                + await File.ReadAllTextAsync(path));
+    }
+
+    private static async Task RunAsync(PostgreSqlContainer container, string path, string script)
+    {
+        var result = await container.ExecScriptAsync("\\set ON_ERROR_STOP on\n" + script);
+        if (result.ExitCode != 0)
+            throw new InvalidOperationException(
+                $"Init script {Path.GetFileName(path)} failed: {result.Stderr}");
     }
 
     private static string? FindRepositoryRoot(string startDirectory)
