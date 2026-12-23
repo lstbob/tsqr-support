@@ -18,7 +18,7 @@ public class UpdateTicketStatusHandlerTests
         var handler = new UpdateTicketStatusHandler(repository, new RecordingDomainEventDispatcher());
 
         var result = await handler.ExecuteAsync(new UpdateTicketStatusCommand(
-            Id: 1, Status: status, AssignedTo: null, CommunityId: communityId));
+            Id: 1, Status: status, AssignedTo: null, CommunityId: communityId, Actor: "staff-1"));
 
         Assert.True(result.IsFailure);
         var error = Assert.IsType<ValidationError>(result.Error);
@@ -35,7 +35,7 @@ public class UpdateTicketStatusHandlerTests
         var handler = new UpdateTicketStatusHandler(repository, new RecordingDomainEventDispatcher());
 
         var result = await handler.ExecuteAsync(new UpdateTicketStatusCommand(
-            Id: 99, Status: (int)TicketStatus.Resolved, AssignedTo: "Ada", CommunityId: 3));
+            Id: 99, Status: (int)TicketStatus.Resolved, AssignedTo: "Ada", CommunityId: 3, Actor: "staff-1"));
 
         Assert.True(result.IsFailure);
         var error = Assert.IsType<NotFoundError>(result.Error);
@@ -52,7 +52,7 @@ public class UpdateTicketStatusHandlerTests
         var handler = new UpdateTicketStatusHandler(repository, new RecordingDomainEventDispatcher());
 
         var result = await handler.ExecuteAsync(new UpdateTicketStatusCommand(
-            Id: 17, Status: (int)TicketStatus.InProgress, AssignedTo: "Grace", CommunityId: 4));
+            Id: 17, Status: (int)TicketStatus.InProgress, AssignedTo: "Grace", CommunityId: 4, Actor: "staff-1"));
 
         Assert.True(result.IsFailure);
         var error = Assert.IsType<NotFoundError>(result.Error);
@@ -70,7 +70,7 @@ public class UpdateTicketStatusHandlerTests
         var handler = new UpdateTicketStatusHandler(repository, dispatcher);
 
         var result = await handler.ExecuteAsync(new UpdateTicketStatusCommand(
-            Id: 17, Status: (int)TicketStatus.InProgress, AssignedTo: "  Grace  ", CommunityId: 3));
+            Id: 17, Status: (int)TicketStatus.InProgress, AssignedTo: "  Grace  ", CommunityId: 3, Actor: "staff-1"));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(TicketStatus.InProgress, ticket.Status);
@@ -91,7 +91,7 @@ public class UpdateTicketStatusHandlerTests
         var handler = new UpdateTicketStatusHandler(repository, dispatcher);
 
         var result = await handler.ExecuteAsync(new UpdateTicketStatusCommand(
-            Id: 17, Status: (int)TicketStatus.Resolved, AssignedTo: null, CommunityId: 3));
+            Id: 17, Status: (int)TicketStatus.Resolved, AssignedTo: null, CommunityId: 3, Actor: "staff-1"));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(TicketStatus.Resolved, ticket.Status);
@@ -112,7 +112,7 @@ public class UpdateTicketStatusHandlerTests
         var handler = new UpdateTicketStatusHandler(repository, dispatcher);
 
         var result = await handler.ExecuteAsync(new UpdateTicketStatusCommand(
-            Id: 17, Status: (int)TicketStatus.Open, AssignedTo: null, CommunityId: 3));
+            Id: 17, Status: (int)TicketStatus.Open, AssignedTo: null, CommunityId: 3, Actor: "staff-1"));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(TicketStatus.InProgress, ticket.Status);
@@ -131,7 +131,7 @@ public class UpdateTicketStatusHandlerTests
         var handler = new UpdateTicketStatusHandler(repository, dispatcher);
 
         var result = await handler.ExecuteAsync(new UpdateTicketStatusCommand(
-            Id: 17, Status: (int)TicketStatus.InProgress, AssignedTo: "Grace", CommunityId: 3));
+            Id: 17, Status: (int)TicketStatus.InProgress, AssignedTo: "Grace", CommunityId: 3, Actor: "staff-1"));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(TicketStatus.InProgress, ticket.Status);
@@ -151,7 +151,7 @@ public class UpdateTicketStatusHandlerTests
         var handler = new UpdateTicketStatusHandler(repository, dispatcher);
 
         var result = await handler.ExecuteAsync(new UpdateTicketStatusCommand(
-            Id: 17, Status: (int)TicketStatus.Closed, AssignedTo: null, CommunityId: 3));
+            Id: 17, Status: (int)TicketStatus.Closed, AssignedTo: null, CommunityId: 3, Actor: "staff-1"));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(TicketStatus.Closed, ticket.Status);
@@ -168,7 +168,7 @@ public class UpdateTicketStatusHandlerTests
         var handler = new UpdateTicketStatusHandler(repository, new RecordingDomainEventDispatcher());
 
         var result = await handler.ExecuteAsync(new UpdateTicketStatusCommand(
-            Id: 17, Status: (int)TicketStatus.Open, AssignedTo: null, CommunityId: 3));
+            Id: 17, Status: (int)TicketStatus.Open, AssignedTo: null, CommunityId: 3, Actor: "staff-1"));
 
         Assert.True(result.IsFailure);
         var error = Assert.IsType<ValidationError>(result.Error);
@@ -186,7 +186,7 @@ public class UpdateTicketStatusHandlerTests
         var handler = new UpdateTicketStatusHandler(repository, new RecordingDomainEventDispatcher());
 
         var result = await handler.ExecuteAsync(new UpdateTicketStatusCommand(
-            Id: 17, Status: (int)TicketStatus.Resolved, AssignedTo: null, CommunityId: 3));
+            Id: 17, Status: (int)TicketStatus.Resolved, AssignedTo: null, CommunityId: 3, Actor: "staff-1"));
 
         Assert.True(result.IsFailure);
         var error = Assert.IsType<ValidationError>(result.Error);
@@ -194,6 +194,93 @@ public class UpdateTicketStatusHandlerTests
         Assert.Equal(TicketStatus.Open, ticket.Status);
         Assert.Empty(repository.Updated);
         Assert.Equal(0, repository.UnitOfWork.SaveCount);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task ExecuteAsync_MissingActor_ReturnsActorErrorWithoutLoadingOrSaving(string? actor)
+    {
+        var repository = new FakeTicketRepository { Ticket = PersistedTicket(TicketStatus.InProgress) };
+        var handler = new UpdateTicketStatusHandler(repository, new RecordingDomainEventDispatcher());
+
+        var result = await handler.ExecuteAsync(new UpdateTicketStatusCommand(
+            Id: 17, Status: (int)TicketStatus.Resolved, AssignedTo: null, CommunityId: 3, Actor: actor));
+
+        Assert.True(result.IsFailure);
+        var error = Assert.IsType<ValidationError>(result.Error);
+        Assert.Equal("Actor", error.Code);
+        Assert.Equal(0, repository.GetByIdCalls);
+        Assert.Empty(repository.Updated);
+        Assert.Equal(0, repository.UnitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_Resolve_RecordsCommandActor()
+    {
+        var ticket = PersistedTicket(TicketStatus.InProgress);
+        var repository = new FakeTicketRepository { Ticket = ticket };
+        var handler = new UpdateTicketStatusHandler(repository, new RecordingDomainEventDispatcher());
+
+        var result = await handler.ExecuteAsync(new UpdateTicketStatusCommand(
+            Id: 17, Status: (int)TicketStatus.Resolved, AssignedTo: null, CommunityId: 3, Actor: "staff-a"));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("staff-a", ticket.ResolvedBy);
+        Assert.Equal("staff-a", ticket.LastModifiedBy);
+        Assert.NotNull(ticket.LastModifiedAt);
+        Assert.Equal(ticket.ResolvedAt, ticket.LastModifiedAt);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_Close_RecordsCommandActor()
+    {
+        var ticket = PersistedTicket(TicketStatus.Resolved);
+        var repository = new FakeTicketRepository { Ticket = ticket };
+        var handler = new UpdateTicketStatusHandler(repository, new RecordingDomainEventDispatcher());
+
+        var result = await handler.ExecuteAsync(new UpdateTicketStatusCommand(
+            Id: 17, Status: (int)TicketStatus.Closed, AssignedTo: null, CommunityId: 3, Actor: "staff-b"));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("staff-b", ticket.ClosedBy);
+        Assert.Equal("staff-b", ticket.LastModifiedBy);
+        Assert.Equal("staff-1", ticket.ResolvedBy);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_Reopen_ClearsResolvedByAndRecordsActor()
+    {
+        var ticket = PersistedTicket(TicketStatus.Resolved);
+        var repository = new FakeTicketRepository { Ticket = ticket };
+        var handler = new UpdateTicketStatusHandler(repository, new RecordingDomainEventDispatcher());
+
+        var result = await handler.ExecuteAsync(new UpdateTicketStatusCommand(
+            Id: 17, Status: (int)TicketStatus.InProgress, AssignedTo: "Grace", CommunityId: 3, Actor: "staff-b"));
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(ticket.ResolvedBy);
+        Assert.Null(ticket.ResolvedAt);
+        Assert.Equal("staff-b", ticket.LastModifiedBy);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ResolveAlreadyResolved_KeepsOriginalResolvedBy()
+    {
+        var ticket = PersistedTicket(TicketStatus.Resolved);
+        var lastModifiedAt = ticket.LastModifiedAt;
+        var repository = new FakeTicketRepository { Ticket = ticket };
+        var handler = new UpdateTicketStatusHandler(repository, new RecordingDomainEventDispatcher());
+
+        var result = await handler.ExecuteAsync(new UpdateTicketStatusCommand(
+            Id: 17, Status: (int)TicketStatus.Resolved, AssignedTo: null, CommunityId: 3, Actor: "staff-b"));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("staff-1", ticket.ResolvedBy);
+        Assert.Equal("staff-1", ticket.LastModifiedBy);
+        Assert.Equal(lastModifiedAt, ticket.LastModifiedAt);
+        Assert.NotNull(lastModifiedAt);
     }
 
     private static Ticket PersistedTicket(TicketStatus status)
@@ -212,11 +299,11 @@ public class UpdateTicketStatusHandlerTests
         ticket.SetAssignedId(new TicketId(17));
 
         if (status is TicketStatus.InProgress or TicketStatus.Resolved or TicketStatus.Closed)
-            Assert.True(ticket.Assign("Ada").IsSuccess);
+            Assert.True(ticket.Assign("Ada", "staff-1").IsSuccess);
         if (status is TicketStatus.Resolved or TicketStatus.Closed)
-            Assert.True(ticket.Resolve(ReportedAt.AddHours(1)).IsSuccess);
+            Assert.True(ticket.Resolve(ReportedAt.AddHours(1), "staff-1").IsSuccess);
         if (status is TicketStatus.Closed)
-            Assert.True(ticket.Close().IsSuccess);
+            Assert.True(ticket.Close("staff-1").IsSuccess);
 
         ticket.ClearDomainEvents();
         return ticket;

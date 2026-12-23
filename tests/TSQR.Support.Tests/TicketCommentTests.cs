@@ -118,9 +118,9 @@ public class TicketCommentTests
     public void A_closed_ticket_takes_no_comments()
     {
         var ticket = NewTicket(Alice);
-        Assert.True(ticket.Assign("Ada").IsSuccess);
-        Assert.True(ticket.Resolve(ReportedAt.AddHours(1)).IsSuccess);
-        Assert.True(ticket.Close().IsSuccess);
+        Assert.True(ticket.Assign("Ada", "staff-1").IsSuccess);
+        Assert.True(ticket.Resolve(ReportedAt.AddHours(1), "staff-1").IsSuccess);
+        Assert.True(ticket.Close("staff-1").IsSuccess);
 
         var result = ticket.AddComment(new CommentAuthor(Alice, false), "One more thing");
 
@@ -134,7 +134,7 @@ public class TicketCommentTests
     public void Adding_a_comment_does_not_change_the_ticket()
     {
         var ticket = NewTicket(Alice);
-        Assert.True(ticket.Assign("Backend Team").IsSuccess);
+        Assert.True(ticket.Assign("Backend Team", "staff-1").IsSuccess);
         ticket.ClearDomainEvents();
 
         var result = ticket.AddComment(new CommentAuthor(Alice, false), "Any news on this?");
