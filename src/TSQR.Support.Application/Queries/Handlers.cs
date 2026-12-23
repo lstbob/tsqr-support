@@ -94,6 +94,25 @@ public sealed class GetTicketHandler(ISupportQueries queries)
     private static NotFoundError TicketNotFound() => new("TicketNotFound", "Ticket not found.");
 }
 
+public sealed class ListTicketCommentsHandler(ISupportQueries queries)
+    : IInteractor<ListTicketCommentsQuery, Result<IReadOnlyList<TicketCommentDto>>>
+{
+    public async Task<Result<IReadOnlyList<TicketCommentDto>>> ExecuteAsync(
+        ListTicketCommentsQuery q,
+        CancellationToken ct = default)
+    {
+        if (!q.Reader.CanReadTickets)
+            return new NotFoundError("TicketNotFound", "Ticket not found.");
+
+        var (page, pageSize) = Pagination.Normalize(q.Page, q.PageSize);
+        var rows = await queries.ListTicketCommentsAsync(
+            q.TicketId, q.CommunityId, q.Reader.SubmitterFilter, page, pageSize, ct);
+        return rows
+            .Select(r => new TicketCommentDto(r.Id, r.AuthorMemberId, r.Body, r.CreatedAt))
+            .ToList();
+    }
+}
+
 public sealed class ListTeamHandler(ISupportQueries queries)
     : IInteractor<ListTeamQuery, IReadOnlyList<TeamMemberDto>>
 {

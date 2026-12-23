@@ -54,4 +54,25 @@ public sealed class InfraScriptsTests : IDisposable
 
         Assert.Contains("04-support.sql", error.Message);
     }
+
+    [Fact]
+    public void The_fixture_lists_only_numbered_migration_scripts_in_ordinal_order()
+    {
+        var infra = Directory.CreateDirectory(Path.Combine(_workspace, "infra")).FullName;
+        var migrations = Directory.CreateDirectory(Path.Combine(_workspace, "migrations", "tsqr_support")).FullName;
+        foreach (var name in new[] { "0010_later.sql", "0002_ticket_comments.sql", "baseline.txt", "notes.sql", "0001_first.sql" })
+            File.WriteAllText(Path.Combine(migrations, name), "SELECT 1;");
+
+        var scripts = InfraScripts.MigrationScripts(infra).Select(Path.GetFileName).ToList();
+
+        Assert.Equal(["0001_first.sql", "0002_ticket_comments.sql", "0010_later.sql"], scripts);
+    }
+
+    [Fact]
+    public void The_fixture_finds_no_migration_scripts_when_the_migrations_folder_is_missing()
+    {
+        var infra = Directory.CreateDirectory(Path.Combine(_workspace, "infra")).FullName;
+
+        Assert.Empty(InfraScripts.MigrationScripts(infra));
+    }
 }

@@ -14,6 +14,8 @@ public record UpdateTicketStatusRequest(
     [Range(1, 4)] int Status,
     string? AssignedTo);
 
+public record AddTicketCommentRequest([Required] string Body);
+
 public record SubmitContactRequest(
     [Required] string Name,
     [Required, EmailAddress] string Email,
@@ -34,5 +36,6 @@ public record ResolveIncidentRequest(
     DateTime? ResolvedAt);
 
 public record SubmitTicketResponse(int Id, string Status);
+public record AddTicketCommentResponse(int Id);
 public record SubmitContactResponse(int MessageId, int TicketId);
 public record CreateIncidentResponse(int Id);

@@ -116,6 +116,36 @@ public sealed class UpdateTicketStatusHandler(
     }
 }
 
+public record AddTicketCommentCommand(
+    int TicketId,
+    string Body,
+    Guid AuthorMemberId,
+    bool AuthorIsStaff,
+    int CommunityId);
+
+public sealed class AddTicketCommentHandler(
+    IRepository<Ticket, TicketId> tickets,
+    IDomainEventDispatcher dispatcher) : IInteractor<AddTicketCommentCommand, Result<int>>
+{
+    public async Task<Result<int>> ExecuteAsync(AddTicketCommentCommand cmd, CancellationToken ct = default)
+    {
+        var ticket = await tickets.GetByIdAsync(new TicketId(cmd.TicketId), ct);
+        var author = new CommentAuthor(cmd.AuthorMemberId, cmd.AuthorIsStaff);
+        if (ticket is null || ticket.CommunityId != cmd.CommunityId || !ticket.CanComment(author))
+            return new NotFoundError("TicketNotFound", "Ticket not found.");
+
+        var added = ticket.AddComment(author, cmd.Body);
+        if (added.IsFailure)
+            return added.Error;
+
+        var comment = added.Value;
+        tickets.Update(ticket);
+        await tickets.UnitOfWork.SaveChangesAsync(ct);
+        await DomainEventDispatch.DispatchPostCommitAsync(ticket, dispatcher, ct);
+        return comment.Id.Value;
+    }
+}
+
 public record SubmitContactCommand(string Name, string Email, string Message, int CommunityId = 1);
 
 public record ContactResult(int MessageId, int TicketId);
