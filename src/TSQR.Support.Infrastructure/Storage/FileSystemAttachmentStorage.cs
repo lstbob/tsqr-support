@@ -21,9 +21,10 @@ public sealed partial class FileSystemAttachmentStorage : IAttachmentStorage
             throw new IOException("An attachment already exists for this storage key.");
 
         var temp = path + ".tmp";
+        var target = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         try
         {
-            await using (var target = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            await using (target)
             {
                 var buffer = new byte[81920];
                 long total = 0;
@@ -70,6 +71,6 @@ public sealed partial class FileSystemAttachmentStorage : IAttachmentStorage
         return Path.Combine(_root, storageKey);
     }
 
-    [GeneratedRegex("^[0-9a-f]{32}$")]
+    [GeneratedRegex("^[0-9a-f]{32}\\z")]
     private static partial Regex KeyPattern();
 }

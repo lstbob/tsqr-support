@@ -75,6 +75,7 @@ public class FileSystemAttachmentStorageTests : IDisposable
     [InlineData("../../etc/passwd")]
     [InlineData("ABC")]
     [InlineData("0123456789ABCDEF0123456789ABCDEF")]
+    [InlineData("0123456789abcdef0123456789abcdef\n")]
     public async Task MalformedKey_ThrowsArgumentException_AndWritesNothing(string key)
     {
         var storage = new FileSystemAttachmentStorage(_root);
@@ -98,6 +99,19 @@ public class FileSystemAttachmentStorageTests : IDisposable
 
         Assert.Equal("first"u8.ToArray(), await ReadAll(await storage.OpenReadAsync(key)));
         Assert.Single(Directory.GetFiles(_root));
+    }
+
+    [Fact]
+    public async Task Save_WhileAnotherSaveOfTheKeyIsInProgress_ThrowsIOException_AndKeepsItsTempFile()
+    {
+        var storage = new FileSystemAttachmentStorage(_root);
+        var key = NewKey();
+        var temp = Path.Combine(_root, key + ".tmp");
+        await File.WriteAllBytesAsync(temp, [1, 2, 3]);
+
+        await Assert.ThrowsAsync<IOException>(() => storage.SaveAsync(key, new MemoryStream([4, 5, 6])));
+
+        Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(temp));
     }
 
     [Fact]
