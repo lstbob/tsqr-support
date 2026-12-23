@@ -13,6 +13,7 @@ public sealed class TicketRepository(ISqlUnitOfWork uow) : IRepository<Ticket, T
             SELECT Id, Subject, Category, Description, Priority, Status,
                    SubmitterEmail, SubmitterMemberId, AssignedTo,
                    ReportedAt, ResolvedAt, Summary, CommunityId,
+                   ResolvedBy, ClosedBy, LastModifiedAt, LastModifiedBy,
                    xmin::text::bigint AS RowVersion
             FROM Tickets
             WHERE Id = @Id
@@ -36,7 +37,11 @@ public sealed class TicketRepository(ISqlUnitOfWork uow) : IRepository<Ticket, T
             row.ReportedAt,
             row.ResolvedAt,
             row.Summary,
-            row.CommunityId);
+            row.CommunityId,
+            row.ResolvedBy,
+            row.ClosedBy,
+            row.LastModifiedAt,
+            row.LastModifiedBy);
 
         ticket.SetRowVersion(row.RowVersion);
         return ticket;
@@ -49,11 +54,13 @@ public sealed class TicketRepository(ISqlUnitOfWork uow) : IRepository<Ticket, T
             INSERT INTO Tickets
                 (Subject, Category, Description, Priority, Status,
                  SubmitterEmail, SubmitterMemberId, AssignedTo,
-                 ReportedAt, ResolvedAt, Summary, CommunityId)
+                 ReportedAt, ResolvedAt, Summary, CommunityId,
+                 ResolvedBy, ClosedBy, LastModifiedAt, LastModifiedBy)
             VALUES
                 (@Subject, @Category, @Description, @Priority, @Status,
                  @SubmitterEmail, @SubmitterMemberId, @AssignedTo,
-                 @ReportedAt, @ResolvedAt, @Summary, @CommunityId)
+                 @ReportedAt, @ResolvedAt, @Summary, @CommunityId,
+                 @ResolvedBy, @ClosedBy, @LastModifiedAt, @LastModifiedBy)
             RETURNING Id
             """,
             new
@@ -70,6 +77,10 @@ public sealed class TicketRepository(ISqlUnitOfWork uow) : IRepository<Ticket, T
                 ticket.ResolvedAt,
                 ticket.Summary,
                 ticket.CommunityId,
+                ticket.ResolvedBy,
+                ticket.ClosedBy,
+                ticket.LastModifiedAt,
+                ticket.LastModifiedBy,
             });
 
         if (id <= 0)
@@ -94,7 +105,11 @@ public sealed class TicketRepository(ISqlUnitOfWork uow) : IRepository<Ticket, T
                 AssignedTo = @AssignedTo,
                 ReportedAt = @ReportedAt,
                 ResolvedAt = @ResolvedAt,
-                Summary = @Summary
+                Summary = @Summary,
+                ResolvedBy = @ResolvedBy,
+                ClosedBy = @ClosedBy,
+                LastModifiedAt = @LastModifiedAt,
+                LastModifiedBy = @LastModifiedBy
             WHERE Id = @Id
               AND CommunityId = @CommunityId
               AND DeletedAt IS NULL
@@ -116,6 +131,10 @@ public sealed class TicketRepository(ISqlUnitOfWork uow) : IRepository<Ticket, T
                 ticket.ResolvedAt,
                 ticket.Summary,
                 ticket.CommunityId,
+                ticket.ResolvedBy,
+                ticket.ClosedBy,
+                ticket.LastModifiedAt,
+                ticket.LastModifiedBy,
                 ticket.RowVersion,
             });
 
@@ -188,6 +207,10 @@ public sealed class TicketRepository(ISqlUnitOfWork uow) : IRepository<Ticket, T
         public DateTime? ResolvedAt { get; set; }
         public string? Summary { get; set; }
         public int CommunityId { get; set; }
+        public string? ResolvedBy { get; set; }
+        public string? ClosedBy { get; set; }
+        public DateTime? LastModifiedAt { get; set; }
+        public string? LastModifiedBy { get; set; }
         public long RowVersion { get; set; }
     }
 }

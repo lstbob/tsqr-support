@@ -394,7 +394,20 @@ public class TicketAggregateTests
     {
         if (actor == "TOO_LONG")
             actor = new string('a', 201);
-        var ticket = InProgressTicket();
+        var ticket = Ticket.Rehydrate(
+            17,
+            "Subject",
+            TicketCategory.BugReport,
+            "Description",
+            TicketPriority.Normal,
+            TicketStatus.InProgress,
+            "user@example.com",
+            null,
+            "Ada",
+            ReportedAt,
+            null,
+            null,
+            3);
 
         var result = ticket.Resolve(ResolvedAt, actor!);
 

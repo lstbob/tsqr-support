@@ -227,7 +227,7 @@ public sealed class TicketsController(
             return CommunityResults.Required();
 
         var result = await update.ExecuteAsync(
-            new UpdateTicketStatusCommand(id, req.Status, req.AssignedTo, communityId), ct);
+            new UpdateTicketStatusCommand(id, req.Status, req.AssignedTo, communityId, currentUser.UserId?.ToString()), ct);
         return result.IsSuccess ? Ok() : ToError(result.Error);
     }
 

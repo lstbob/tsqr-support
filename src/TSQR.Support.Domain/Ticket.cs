@@ -12,6 +12,7 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
     public const int MaxSubmitterEmailLength = 200;
     public const int MaxAssignedToLength = 200;
     public const int MaxCommentLength = 2000;
+    public const int MaxActorLength = 200;
 
     public string Subject { get; private set; }
     public TicketCategory Category { get; private set; }
@@ -24,6 +25,10 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
     public DateTime ReportedAt { get; private set; }
     public DateTime? ResolvedAt { get; private set; }
     public string? Summary { get; private set; }
+    public string? ResolvedBy { get; private set; }
+    public string? ClosedBy { get; private set; }
+    public DateTime? LastModifiedAt { get; private set; }
+    public string? LastModifiedBy { get; private set; }
     public int CommunityId { get; private set; }
 
     private readonly List<Comment> _pendingComments = [];
@@ -49,7 +54,11 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
         DateTime? resolvedAt,
         string? summary,
         int communityId,
-        bool submitted) : base(id)
+        bool submitted,
+        string? resolvedBy = null,
+        string? closedBy = null,
+        DateTime? lastModifiedAt = null,
+        string? lastModifiedBy = null) : base(id)
     {
         Subject = subject;
         Category = category;
@@ -64,6 +73,10 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
         Summary = summary;
         CommunityId = communityId;
         _submitted = submitted;
+        ResolvedBy = resolvedBy;
+        ClosedBy = closedBy;
+        LastModifiedAt = lastModifiedAt;
+        LastModifiedBy = lastModifiedBy;
     }
 
     public static Result<Ticket> Create(
@@ -147,10 +160,14 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
         return Result.Success();
     }
 
-    public Result Assign(string? assignedTo)
+    public Result Assign(string? assignedTo, string actor, DateTime? at = null)
     {
         if (Status is TicketStatus.Resolved or TicketStatus.Closed)
             return new ValidationError("Status", "Only open or in-progress tickets can be assigned.");
+        var actorCheck = ValidateActor(actor);
+        if (actorCheck.IsFailure)
+            return actorCheck.Error;
+        actor = actor.Trim();
 
         if (assignedTo is not null)
         {
@@ -166,14 +183,19 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
         }
 
         Status = TicketStatus.InProgress;
+        Touch(actor, at);
         AddDomainEvent(new TicketAssignedDomainEvent(Id, AssignedTo, CommunityId));
         return Result.Success();
     }
 
-    public Result Resolve(DateTime resolvedAt)
+    public Result Resolve(DateTime resolvedAt, string actor)
     {
         if (Status != TicketStatus.InProgress)
             return new ValidationError("Status", "Only an in-progress ticket can be resolved.");
+        var actorCheck = ValidateActor(actor);
+        if (actorCheck.IsFailure)
+            return actorCheck.Error;
+        actor = actor.Trim();
         if (resolvedAt == default)
             return new ValidationError("ResolvedAt", "Resolution time is required.");
         if (resolvedAt < ReportedAt)
@@ -181,6 +203,8 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
 
         Status = TicketStatus.Resolved;
         ResolvedAt = resolvedAt;
+        ResolvedBy = actor;
+        Touch(actor, resolvedAt);
         AddDomainEvent(new TicketResolvedDomainEvent(Id, resolvedAt, CommunityId));
         return Result.Success();
     }
@@ -204,27 +228,38 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
         return created;
     }
 
-    public Result Reopen()
+    public Result Reopen(string actor, DateTime? at = null)
     {
         if (Status == TicketStatus.Closed)
             return new ValidationError("Status", "Closed tickets cannot be reopened.");
         if (Status != TicketStatus.Resolved)
             return new ValidationError("Status", "Only a resolved ticket can be reopened.");
+        var actorCheck = ValidateActor(actor);
+        if (actorCheck.IsFailure)
+            return actorCheck.Error;
 
         Status = TicketStatus.InProgress;
         ResolvedAt = null;
+        ResolvedBy = null;
+        Touch(actor.Trim(), at);
         AddDomainEvent(new TicketReopenedDomainEvent(Id, CommunityId));
         return Result.Success();
     }
 
-    public Result Close()
+    public Result Close(string actor, DateTime? at = null)
     {
         if (Status == TicketStatus.Closed)
             return new ValidationError("Status", "Ticket is already closed.");
         if (Status != TicketStatus.Resolved)
             return new ValidationError("Status", "Only a resolved ticket can be closed.");
+        var actorCheck = ValidateActor(actor);
+        if (actorCheck.IsFailure)
+            return actorCheck.Error;
+        actor = actor.Trim();
 
         Status = TicketStatus.Closed;
+        ClosedBy = actor;
+        Touch(actor, at);
         AddDomainEvent(new TicketClosedDomainEvent(Id, CommunityId));
         return Result.Success();
     }
@@ -249,6 +284,21 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
         return comment;
     }
 
+    private static Result ValidateActor(string? actor)
+    {
+        if (string.IsNullOrWhiteSpace(actor))
+            return new ValidationError("Actor", "Actor is required.");
+        if (actor.Trim().Length > MaxActorLength)
+            return new ValidationError("Actor", $"Actor cannot exceed {MaxActorLength} characters.");
+        return Result.Success();
+    }
+
+    private void Touch(string actor, DateTime? at)
+    {
+        LastModifiedBy = actor;
+        LastModifiedAt = at ?? DateTime.UtcNow;
+    }
+
     internal void ClearPendingComments() => _pendingComments.Clear();
 
     internal static Ticket Rehydrate(
@@ -264,7 +314,11 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
         DateTime reportedAt,
         DateTime? resolvedAt,
         string? summary,
-        int communityId)
+        int communityId,
+        string? resolvedBy = null,
+        string? closedBy = null,
+        DateTime? lastModifiedAt = null,
+        string? lastModifiedBy = null)
         => new(
             new TicketId(id),
             subject,
@@ -279,5 +333,9 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
             resolvedAt,
             summary,
             communityId,
-            submitted: true);
+            submitted: true,
+            resolvedBy,
+            closedBy,
+            lastModifiedAt,
+            lastModifiedBy);
 }
