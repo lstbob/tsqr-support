@@ -23,6 +23,10 @@ ENV ASPNETCORE_ENVIRONMENT=Production
 
 COPY --from=build /app/publish .
 
+RUN mkdir -p /var/lib/tsqr-support/attachments && chown "$APP_UID" /var/lib/tsqr-support/attachments
+ENV AttachmentStorage__RootPath=/var/lib/tsqr-support/attachments
+VOLUME ["/var/lib/tsqr-support/attachments"]
+
 USER $APP_UID
 
 ENTRYPOINT ["dotnet", "TSQR.Support.WebApi.dll"]

@@ -1,0 +1,21 @@
+# Requirements
+
+- REQ-1 (event): When a file whose declared type is allowed, whose extension and leading bytes match that type, and whose size is within the limit is attached to a ticket that is not closed, the support service shall add an attachment to the ticket with the trimmed file name, the lower-case content type, the size, the upload time and a new 32-character lowercase hexadecimal storage key.
+- REQ-2 (unwanted): If an attached file is larger than 10,485,760 bytes, then the support service shall reject it with a validation error coded "Size".
+- REQ-3 (unwanted): If an attached file has a size of zero bytes or less, then the support service shall reject it with a validation error coded "Size".
+- REQ-4 (unwanted): If the declared content type of an attached file is not image/png, image/jpeg, image/gif or application/pdf, then the support service shall reject it with a validation error coded "ContentType".
+- REQ-5 (unwanted): If the file name extension of an attached file does not match its declared content type, then the support service shall reject it with a validation error coded "ContentType".
+- REQ-6 (unwanted): If the leading bytes of an attached file do not match the signature of its declared content type, then the support service shall reject it with a validation error coded "Content".
+- REQ-7 (unwanted): If the file name of an attached file is blank, longer than 255 characters, contains a path separator or a control character, or is "." or "..", then the support service shall reject it with a validation error coded "FileName".
+- REQ-8 (complex): While a ticket is closed, when a file is attached to it, the support service shall reject the file with a validation error coded "Status".
+- REQ-9 (unwanted): If the upload time of an attached file is the default date, then the support service shall reject it with a validation error coded "UploadedAt".
+- REQ-10 (unwanted): If an attached file is rejected, then the support service shall leave the ticket's attachments unchanged.
+- REQ-11 (event): When attachment content is saved under a storage key, the support service shall store it as a file in the configured attachment root folder so that reading the same key returns the same bytes.
+- REQ-12 (unwanted): If a storage key is not exactly 32 lowercase hexadecimal characters, then the support service shall refuse the storage operation with an argument error without touching the file system.
+- REQ-13 (unwanted): If content saved to the attachment storage is longer than 10,485,760 bytes, then the support service shall refuse it and leave no file in the attachment root folder.
+- REQ-14 (unwanted): If content is saved under a storage key that already holds a file, then the support service shall refuse the save and keep the existing file unchanged.
+- REQ-15 (event): When content is read for a storage key that has no file, the support service shall return no content.
+- REQ-16 (event): When content is deleted for a storage key, the support service shall remove the file if it exists and complete without error if it does not.
+- REQ-17 (event): When the services are registered with AttachmentStorage:RootPath set, the support service shall provide a file-system attachment storage rooted at that path.
+- REQ-18 (unwanted): If AttachmentStorage:RootPath is missing or blank when the services are registered, then the support service shall fail with an invalid-operation error.
+- REQ-19 (ubiquitous): The support service image shall declare /var/lib/tsqr-support/attachments as a volume in its runtime stage and set AttachmentStorage__RootPath to that folder.
