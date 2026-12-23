@@ -26,6 +26,12 @@ public record ListTicketsQuery(
     int Page = Pagination.DefaultPage,
     int PageSize = Pagination.DefaultPageSize);
 public record GetTicketQuery(int Id, int CommunityId, TicketReader Reader);
+public record ListTicketCommentsQuery(
+    int TicketId,
+    int CommunityId,
+    TicketReader Reader,
+    int Page = Pagination.DefaultPage,
+    int PageSize = Pagination.DefaultPageSize);
 public record ListTeamQuery(
     int Page = Pagination.DefaultPage,
     int PageSize = Pagination.DefaultPageSize);
@@ -71,6 +77,7 @@ public record PublicIncidentDto(
 }
 public record TicketListItemDto(int Id, string Subject, string Category, string CategoryLabel, string Status, string StatusLabel, int Priority, string PriorityLabel, string? SubmitterEmail, string? AssignedTo, string? AssignedDisplay, DateTime ReportedAt, DateTime? ResolvedAt, string? Summary);
 public record TicketDetailDto(int Id, string Subject, string Category, string CategoryLabel, string Status, string StatusLabel, int Priority, string PriorityLabel, string? SubmitterEmail, Guid? SubmitterMemberId, string? AssignedTo, DateTime ReportedAt, DateTime? ResolvedAt, string Description, string? Summary);
+public record TicketCommentDto(int Id, Guid AuthorMemberId, string Body, DateTime CreatedAt);
 public record TeamMemberDto(int Id, string Initials, string Name, string RoleName);
 public record AboutContentDto(string Key, string Value);
 

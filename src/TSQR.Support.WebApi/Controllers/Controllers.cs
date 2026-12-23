@@ -166,6 +166,8 @@ public sealed class TicketsController(
     IInteractor<ListTicketsQuery, IReadOnlyList<TicketListItemDto>> list,
     IInteractor<GetTicketQuery, Result<TicketDetailDto>> get,
     IInteractor<UpdateTicketStatusCommand, Result> update,
+    IInteractor<AddTicketCommentCommand, Result<int>> addComment,
+    IInteractor<ListTicketCommentsQuery, Result<IReadOnlyList<TicketCommentDto>>> listComments,
     IAuthorizationService authorization,
     ICurrentUser currentUser) : ControllerBase
 {
@@ -227,6 +229,40 @@ public sealed class TicketsController(
         var result = await update.ExecuteAsync(
             new UpdateTicketStatusCommand(id, req.Status, req.AssignedTo, communityId), ct);
         return result.IsSuccess ? Ok() : ToError(result.Error);
+    }
+
+    [HttpPost("{id}/comments")]
+    public async Task<IActionResult> AddComment(int id, AddTicketCommentRequest req, CancellationToken ct)
+    {
+        if (currentUser.CommunityId is not { } communityId)
+            return CommunityResults.Required();
+        if (currentUser.UserId is not { } memberId)
+            return NotFound(new ErrorResponse("TicketNotFound", "Ticket not found."));
+
+        var result = await addComment.ExecuteAsync(
+            new AddTicketCommentCommand(id, req.Body, memberId, await authorization.CanManageSupportAsync(User), communityId),
+            ct);
+        return result.IsSuccess ? Ok(new AddTicketCommentResponse(result.Value)) : ToError(result.Error);
+    }
+
+    [HttpGet("{id}/comments")]
+    public async Task<IActionResult> ListComments(
+        int id,
+        [FromQuery] int page = Pagination.DefaultPage,
+        [FromQuery] int pageSize = Pagination.DefaultPageSize,
+        CancellationToken ct = default)
+    {
+        if (currentUser.CommunityId is not { } communityId)
+            return CommunityResults.Required();
+
+        var reader = await ReaderAsync();
+        var ticket = await get.ExecuteAsync(new GetTicketQuery(id, communityId, reader), ct);
+        if (ticket.IsFailure)
+            return ToError(ticket.Error);
+
+        var result = await listComments.ExecuteAsync(
+            new ListTicketCommentsQuery(id, communityId, reader, page, pageSize), ct);
+        return result.IsSuccess ? Ok(result.Value) : ToError(result.Error);
     }
 
     private async Task<TicketReader> ReaderAsync() =>

@@ -126,6 +126,43 @@ public sealed class SupportQueries(ISqlUnitOfWork uow) : ISupportQueries
             new { Id = id, CommunityId = communityId, SubmitterMemberId = submitterMemberId });
     }
 
+    public async Task<IReadOnlyList<TicketCommentRow>> ListTicketCommentsAsync(
+        int ticketId,
+        int communityId,
+        Guid? submitterMemberId,
+        int page = Pagination.DefaultPage,
+        int pageSize = Pagination.DefaultPageSize,
+        CancellationToken ct = default)
+    {
+        var paging = Page(page, pageSize);
+        var sql =
+            """
+            SELECT c.Id, c.AuthorMemberId, c.Body, c.CreatedAt
+            FROM TicketComments c
+            JOIN Tickets t ON t.Id = c.TicketId
+            WHERE t.Id = @TicketId
+              AND t.CommunityId = @CommunityId
+              AND t.DeletedAt IS NULL
+            """;
+
+        if (submitterMemberId is not null)
+            sql += " AND t.SubmitterMemberId = @SubmitterMemberId";
+
+        sql += " ORDER BY c.CreatedAt, c.Id LIMIT @PageSize OFFSET @Offset";
+
+        var rows = await uow.Connection.QueryAsync<TicketCommentRow>(
+            sql,
+            new
+            {
+                TicketId = ticketId,
+                CommunityId = communityId,
+                SubmitterMemberId = submitterMemberId,
+                paging.PageSize,
+                paging.Offset,
+            });
+        return rows.ToList();
+    }
+
     public async Task<IReadOnlyList<TeamMemberRow>> ListTeamAsync(
         int page = Pagination.DefaultPage,
         int pageSize = Pagination.DefaultPageSize,

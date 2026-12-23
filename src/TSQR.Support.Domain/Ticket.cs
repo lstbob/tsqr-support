@@ -11,6 +11,7 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
     public const int MaxSubjectLength = 500;
     public const int MaxSubmitterEmailLength = 200;
     public const int MaxAssignedToLength = 200;
+    public const int MaxCommentLength = 2000;
 
     public string Subject { get; private set; }
     public TicketCategory Category { get; private set; }
@@ -25,10 +26,14 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
     public string? Summary { get; private set; }
     public int CommunityId { get; private set; }
 
+    private readonly List<Comment> _pendingComments = [];
     private readonly List<Attachment> _attachments = [];
     public IReadOnlyList<Attachment> Attachments => _attachments.AsReadOnly();
 
+
     private bool _submitted;
+
+    public IReadOnlyList<Comment> PendingComments => _pendingComments;
 
     private Ticket(
         TicketId id,
@@ -223,6 +228,28 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
         AddDomainEvent(new TicketClosedDomainEvent(Id, CommunityId));
         return Result.Success();
     }
+
+    public bool CanComment(CommentAuthor author) =>
+        author.IsStaff || (SubmitterMemberId is not null && author.MemberId == SubmitterMemberId);
+
+    public Result<Comment> AddComment(CommentAuthor author, string body, DateTime? at = null)
+    {
+        if (!CanComment(author))
+            return new ValidationError("Author", "Only the submitter or support staff can comment.");
+        if (Status == TicketStatus.Closed)
+            return new ValidationError("Status", "Closed tickets cannot be commented on.");
+        if (string.IsNullOrWhiteSpace(body))
+            return new ValidationError("Body", "Comment is required.");
+        body = body.Trim();
+        if (body.Length > MaxCommentLength)
+            return new ValidationError("Body", $"Comment cannot exceed {MaxCommentLength} characters.");
+
+        var comment = new Comment(author.MemberId, author.IsStaff, body, at ?? DateTime.UtcNow);
+        _pendingComments.Add(comment);
+        return comment;
+    }
+
+    internal void ClearPendingComments() => _pendingComments.Clear();
 
     internal static Ticket Rehydrate(
         int id,
