@@ -108,7 +108,7 @@ public sealed class ListTicketCommentsHandler(ISupportQueries queries)
         var rows = await queries.ListTicketCommentsAsync(
             q.TicketId, q.CommunityId, q.Reader.SubmitterFilter, page, pageSize, ct);
         return rows
-            .Select(r => new TicketCommentDto(r.Id, r.AuthorMemberId, r.AuthorIsStaff, r.Body, r.CreatedAt))
+            .Select(r => new TicketCommentDto(r.Id, r.AuthorMemberId, r.Body, r.CreatedAt))
             .ToList();
     }
 }

@@ -126,15 +126,14 @@ public sealed class TicketRepository(ISqlUnitOfWork uow) : IRepository<Ticket, T
         {
             var commentId = uow.Connection.ExecuteScalar<int>(
                 """
-                INSERT INTO TicketComments (TicketId, AuthorMemberId, AuthorIsStaff, Body, CreatedAt)
-                VALUES (@TicketId, @AuthorMemberId, @AuthorIsStaff, @Body, @CreatedAt)
+                INSERT INTO TicketComments (TicketId, AuthorMemberId, Body, CreatedAt)
+                VALUES (@TicketId, @AuthorMemberId, @Body, @CreatedAt)
                 RETURNING Id
                 """,
                 new
                 {
                     TicketId = ticket.Id.Value,
                     comment.AuthorMemberId,
-                    comment.AuthorIsStaff,
                     comment.Body,
                     comment.CreatedAt,
                 });

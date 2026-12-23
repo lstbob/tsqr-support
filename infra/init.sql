@@ -70,7 +70,6 @@ CREATE TABLE IF NOT EXISTS TicketComments (
     Id             SERIAL PRIMARY KEY,
     TicketId       INTEGER NOT NULL REFERENCES Tickets(Id),
     AuthorMemberId UUID NOT NULL,
-    AuthorIsStaff  BOOLEAN NOT NULL DEFAULT FALSE,
     Body           TEXT NOT NULL,
     CreatedAt      TIMESTAMP NOT NULL DEFAULT now(),
     CONSTRAINT CK_TicketComments_Body

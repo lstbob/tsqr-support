@@ -137,7 +137,7 @@ public sealed class SupportQueries(ISqlUnitOfWork uow) : ISupportQueries
         var paging = Page(page, pageSize);
         var sql =
             """
-            SELECT c.Id, c.AuthorMemberId, c.AuthorIsStaff, c.Body, c.CreatedAt
+            SELECT c.Id, c.AuthorMemberId, c.Body, c.CreatedAt
             FROM TicketComments c
             JOIN Tickets t ON t.Id = c.TicketId
             WHERE t.Id = @TicketId
