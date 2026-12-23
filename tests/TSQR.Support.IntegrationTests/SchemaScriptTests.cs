@@ -26,8 +26,15 @@ public sealed class SchemaScriptTests(PostgresFixture fixture)
         var table = await connection.ExecuteScalarAsync<long>(
             "SELECT COUNT(*) FROM information_schema.tables WHERE LOWER(table_name) = 'ticketcomments'");
         Assert.Equal(1, table);
-        var scripts = InfraScripts.SupportScripts(InfraScripts.ResolveDirectory()).Select(Path.GetFileName).ToList();
-        Assert.Contains("42-support-ticket-comments.sql", scripts);
+        var infra = InfraScripts.ResolveDirectory();
+        var migrationsDirectory = Path.GetFullPath(Path.Combine(infra, "..", "migrations", "tsqr_support"));
+        var migrations = Directory.GetFiles(migrationsDirectory, "*.sql")
+            .Select(Path.GetFileName)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+        Assert.Contains("0002_ticket_comments.sql", migrations);
+        var infraScripts = InfraScripts.SupportScripts(infra).Select(Path.GetFileName).ToList();
+        Assert.DoesNotContain("42-support-ticket-comments.sql", infraScripts);
     }
 
     [Fact]
