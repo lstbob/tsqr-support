@@ -36,7 +36,7 @@ public sealed class SubmitTicketHandler(
     }
 }
 
-public record UpdateTicketStatusCommand(int Id, int Status, string? AssignedTo, int CommunityId);
+public record UpdateTicketStatusCommand(int Id, int Status, string? AssignedTo, int CommunityId, string? Actor);
 
 public sealed class UpdateTicketStatusHandler(
     IRepository<Ticket, TicketId> tickets,
@@ -48,12 +48,14 @@ public sealed class UpdateTicketStatusHandler(
             return new ValidationError("Status", "Unknown ticket status.");
         if (cmd.CommunityId <= 0)
             return new ValidationError("CommunityId", "Community is required.");
+        if (string.IsNullOrWhiteSpace(cmd.Actor))
+            return new ValidationError("Actor", "Actor is required.");
 
         var ticket = await tickets.GetByIdAsync(new TicketId(cmd.Id), ct);
         if (ticket is null || ticket.CommunityId != cmd.CommunityId)
             return new NotFoundError("TicketNotFound", "Ticket not found.");
 
-        var transition = ApplyTransition(ticket, (TicketStatus)cmd.Status, cmd.AssignedTo);
+        var transition = ApplyTransition(ticket, (TicketStatus)cmd.Status, cmd.AssignedTo, cmd.Actor, DateTime.UtcNow);
         if (transition.IsFailure)
             return transition.Error;
 
@@ -63,56 +65,56 @@ public sealed class UpdateTicketStatusHandler(
         return Result.Success();
     }
 
-    private static Result ApplyTransition(Ticket ticket, TicketStatus target, string? assignedTo)
+    private static Result ApplyTransition(Ticket ticket, TicketStatus target, string? assignedTo, string actor, DateTime at)
     {
         return target switch
         {
-            TicketStatus.Open => Reopen(ticket),
-            TicketStatus.InProgress => MoveToInProgress(ticket, assignedTo),
-            TicketStatus.Resolved => Resolve(ticket),
-            TicketStatus.Closed => Close(ticket),
+            TicketStatus.Open => Reopen(ticket, actor, at),
+            TicketStatus.InProgress => MoveToInProgress(ticket, assignedTo, actor, at),
+            TicketStatus.Resolved => Resolve(ticket, actor, at),
+            TicketStatus.Closed => Close(ticket, actor, at),
             _ => new ValidationError("Status", "Unknown ticket status."),
         };
     }
 
-    private static Result Reopen(Ticket ticket)
+    private static Result Reopen(Ticket ticket, string actor, DateTime at)
     {
         if (ticket.Status == TicketStatus.Open)
             return Result.Success();
         if (ticket.Status == TicketStatus.Closed)
             return new ValidationError("Status", "Closed tickets cannot be reopened.");
         if (ticket.Status == TicketStatus.Resolved)
-            return ticket.Reopen();
+            return ticket.Reopen(actor, at);
         return new ValidationError("Status", "Only a resolved ticket can be reopened.");
     }
 
-    private static Result MoveToInProgress(Ticket ticket, string? assignedTo)
+    private static Result MoveToInProgress(Ticket ticket, string? assignedTo, string actor, DateTime at)
     {
         if (ticket.Status == TicketStatus.Closed)
             return new ValidationError("Status", "Closed tickets cannot be reopened.");
 
         if (ticket.Status == TicketStatus.Resolved)
         {
-            var reopen = ticket.Reopen();
+            var reopen = ticket.Reopen(actor, at);
             if (reopen.IsFailure)
                 return reopen.Error;
         }
 
-        return ticket.Assign(assignedTo);
+        return ticket.Assign(assignedTo, actor, at);
     }
 
-    private static Result Resolve(Ticket ticket)
+    private static Result Resolve(Ticket ticket, string actor, DateTime at)
     {
         if (ticket.Status == TicketStatus.Resolved)
             return Result.Success();
-        return ticket.Resolve(DateTime.UtcNow);
+        return ticket.Resolve(at, actor);
     }
 
-    private static Result Close(Ticket ticket)
+    private static Result Close(Ticket ticket, string actor, DateTime at)
     {
         if (ticket.Status == TicketStatus.Closed)
             return Result.Success();
-        return ticket.Close();
+        return ticket.Close(actor, at);
     }
 }
 
