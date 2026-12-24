@@ -171,8 +171,8 @@ public class TicketAttachmentTests
     public void AddAttachment_ResolvedTicket_IsAccepted()
     {
         var ticket = OpenTicket();
-        Assert.True(ticket.Assign("Ada").IsSuccess);
-        Assert.True(ticket.Resolve(ReportedAt.AddHours(2)).IsSuccess);
+        Assert.True(ticket.Assign("Ada", "staff-1").IsSuccess);
+        Assert.True(ticket.Resolve(ReportedAt.AddHours(2), "staff-1").IsSuccess);
 
         var result = ticket.AddAttachment("screenshot.png", "image/png", 2048, Png, UploadedAt);
 
@@ -228,9 +228,9 @@ public class TicketAttachmentTests
     private static Ticket ClosedTicket()
     {
         var ticket = OpenTicket();
-        Assert.True(ticket.Assign("Ada").IsSuccess);
-        Assert.True(ticket.Resolve(ReportedAt.AddHours(2)).IsSuccess);
-        Assert.True(ticket.Close().IsSuccess);
+        Assert.True(ticket.Assign("Ada", "staff-1").IsSuccess);
+        Assert.True(ticket.Resolve(ReportedAt.AddHours(2), "staff-1").IsSuccess);
+        Assert.True(ticket.Close("staff-1").IsSuccess);
         return ticket;
     }
 }

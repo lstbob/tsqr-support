@@ -127,7 +127,7 @@ public class TicketAggregateTests
     {
         var ticket = OpenTicket();
 
-        var result = ticket.Assign("  Ada  ");
+        var result = ticket.Assign("  Ada  ", "staff-1");
 
         Assert.True(result.IsSuccess);
         Assert.Equal(TicketStatus.InProgress, ticket.Status);
@@ -143,7 +143,7 @@ public class TicketAggregateTests
     {
         var ticket = OpenTicket();
 
-        var result = ticket.Assign(null);
+        var result = ticket.Assign(null, "staff-1");
 
         Assert.True(result.IsSuccess);
         Assert.Equal(TicketStatus.InProgress, ticket.Status);
@@ -155,7 +155,7 @@ public class TicketAggregateTests
     {
         var ticket = ResolvedTicket();
 
-        var result = ticket.Assign("Grace");
+        var result = ticket.Assign("Grace", "staff-1");
 
         Assert.True(result.IsFailure);
         var error = Assert.IsType<ValidationError>(result.Error);
@@ -169,7 +169,7 @@ public class TicketAggregateTests
     {
         var ticket = OpenTicket();
 
-        var result = ticket.Assign("   ");
+        var result = ticket.Assign("   ", "staff-1");
 
         Assert.True(result.IsFailure);
         var error = Assert.IsType<ValidationError>(result.Error);
@@ -183,7 +183,7 @@ public class TicketAggregateTests
     {
         var ticket = InProgressTicket();
 
-        var result = ticket.Resolve(ResolvedAt);
+        var result = ticket.Resolve(ResolvedAt, "staff-1");
 
         Assert.True(result.IsSuccess);
         Assert.Equal(TicketStatus.Resolved, ticket.Status);
@@ -199,7 +199,7 @@ public class TicketAggregateTests
     {
         var ticket = OpenTicket();
 
-        var result = ticket.Resolve(ResolvedAt);
+        var result = ticket.Resolve(ResolvedAt, "staff-1");
 
         Assert.True(result.IsFailure);
         var error = Assert.IsType<ValidationError>(result.Error);
@@ -213,7 +213,7 @@ public class TicketAggregateTests
     {
         var ticket = InProgressTicket();
 
-        var result = ticket.Resolve(ReportedAt.AddMinutes(-1));
+        var result = ticket.Resolve(ReportedAt.AddMinutes(-1), "staff-1");
 
         Assert.True(result.IsFailure);
         var error = Assert.IsType<ValidationError>(result.Error);
@@ -226,7 +226,7 @@ public class TicketAggregateTests
     {
         var ticket = ResolvedTicket();
 
-        var result = ticket.Reopen();
+        var result = ticket.Reopen("staff-1");
 
         Assert.True(result.IsSuccess);
         Assert.Equal(TicketStatus.InProgress, ticket.Status);
@@ -241,7 +241,7 @@ public class TicketAggregateTests
     {
         var ticket = ClosedTicket();
 
-        var result = ticket.Reopen();
+        var result = ticket.Reopen("staff-1");
 
         Assert.True(result.IsFailure);
         var error = Assert.IsType<ValidationError>(result.Error);
@@ -255,7 +255,7 @@ public class TicketAggregateTests
     {
         var ticket = ResolvedTicket();
 
-        var result = ticket.Close();
+        var result = ticket.Close("staff-1");
 
         Assert.True(result.IsSuccess);
         Assert.Equal(TicketStatus.Closed, ticket.Status);
@@ -269,7 +269,7 @@ public class TicketAggregateTests
     {
         var ticket = InProgressTicket();
 
-        var result = ticket.Close();
+        var result = ticket.Close("staff-1");
 
         Assert.True(result.IsFailure);
         var error = Assert.IsType<ValidationError>(result.Error);
@@ -313,6 +313,200 @@ public class TicketAggregateTests
         Assert.Empty(ticket.DomainEvents);
     }
 
+    [Fact]
+    public void Resolve_RecordsActorAsResolvedByAndLastModified()
+    {
+        var ticket = InProgressTicket();
+
+        var result = ticket.Resolve(ResolvedAt, "staff-a");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("staff-a", ticket.ResolvedBy);
+        Assert.Equal("staff-a", ticket.LastModifiedBy);
+        Assert.Equal(ResolvedAt, ticket.LastModifiedAt);
+        Assert.Null(ticket.ClosedBy);
+    }
+
+    [Fact]
+    public void Close_RecordsActorAsClosedByAndLastModified()
+    {
+        var ticket = InProgressTicket();
+        Assert.True(ticket.Resolve(ResolvedAt, "staff-a").IsSuccess);
+        var closedAt = ResolvedAt.AddHours(1);
+
+        var result = ticket.Close("staff-b", closedAt);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("staff-b", ticket.ClosedBy);
+        Assert.Equal("staff-a", ticket.ResolvedBy);
+        Assert.Equal("staff-b", ticket.LastModifiedBy);
+        Assert.Equal(closedAt, ticket.LastModifiedAt);
+    }
+
+    [Fact]
+    public void Assign_RecordsLastModified()
+    {
+        var ticket = OpenTicket();
+        var at = ReportedAt.AddMinutes(5);
+
+        var result = ticket.Assign("Ada", "staff-a", at);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("staff-a", ticket.LastModifiedBy);
+        Assert.Equal(at, ticket.LastModifiedAt);
+        Assert.Null(ticket.ResolvedBy);
+        Assert.Null(ticket.ClosedBy);
+    }
+
+    [Fact]
+    public void Assign_WithoutTime_UsesCurrentUtcTime()
+    {
+        var ticket = OpenTicket();
+        var before = DateTime.UtcNow;
+
+        Assert.True(ticket.Assign("Ada", "staff-a").IsSuccess);
+
+        Assert.NotNull(ticket.LastModifiedAt);
+        Assert.InRange(ticket.LastModifiedAt!.Value, before.AddSeconds(-1), DateTime.UtcNow.AddSeconds(1));
+    }
+
+    [Fact]
+    public void Reopen_ClearsResolvedByAndRecordsLastModified()
+    {
+        var ticket = ResolvedTicket();
+        var at = ResolvedAt.AddHours(1);
+
+        var result = ticket.Reopen("staff-b", at);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(ticket.ResolvedBy);
+        Assert.Null(ticket.ResolvedAt);
+        Assert.Equal("staff-b", ticket.LastModifiedBy);
+        Assert.Equal(at, ticket.LastModifiedAt);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("TOO_LONG")]
+    public void Resolve_BlankOrTooLongActor_ReturnsActorErrorAndLeavesStateUnchanged(string? actor)
+    {
+        if (actor == "TOO_LONG")
+            actor = new string('a', 201);
+        var ticket = Ticket.Rehydrate(
+            17,
+            "Subject",
+            TicketCategory.BugReport,
+            "Description",
+            TicketPriority.Normal,
+            TicketStatus.InProgress,
+            "user@example.com",
+            null,
+            "Ada",
+            ReportedAt,
+            null,
+            null,
+            3);
+
+        var result = ticket.Resolve(ResolvedAt, actor!);
+
+        Assert.True(result.IsFailure);
+        var error = Assert.IsType<ValidationError>(result.Error);
+        Assert.Equal("Actor", error.Code);
+        Assert.Equal(TicketStatus.InProgress, ticket.Status);
+        Assert.Null(ticket.ResolvedAt);
+        Assert.Null(ticket.ResolvedBy);
+        Assert.Null(ticket.LastModifiedBy);
+        Assert.Null(ticket.LastModifiedAt);
+        Assert.Empty(ticket.DomainEvents);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("TOO_LONG")]
+    public void Close_BlankOrTooLongActor_ReturnsActorErrorAndLeavesStateUnchanged(string? actor)
+    {
+        if (actor == "TOO_LONG")
+            actor = new string('a', 201);
+        var ticket = ResolvedTicket();
+
+        var result = ticket.Close(actor!);
+
+        Assert.True(result.IsFailure);
+        var error = Assert.IsType<ValidationError>(result.Error);
+        Assert.Equal("Actor", error.Code);
+        Assert.Equal(TicketStatus.Resolved, ticket.Status);
+        Assert.Null(ticket.ClosedBy);
+        Assert.Equal("staff-1", ticket.LastModifiedBy);
+        Assert.Empty(ticket.DomainEvents);
+    }
+
+    [Fact]
+    public void Transition_ActorOf200Characters_IsAccepted()
+    {
+        var ticket = InProgressTicket();
+        var actor = new string('a', 200);
+
+        Assert.True(ticket.Resolve(ResolvedAt, actor).IsSuccess);
+
+        Assert.Equal(actor, ticket.ResolvedBy);
+    }
+
+    [Fact]
+    public void Transition_TrimsActor()
+    {
+        var ticket = InProgressTicket();
+
+        Assert.True(ticket.Resolve(ResolvedAt, "  staff-a  ").IsSuccess);
+
+        Assert.Equal("staff-a", ticket.ResolvedBy);
+        Assert.Equal("staff-a", ticket.LastModifiedBy);
+    }
+
+    [Fact]
+    public void Create_LeavesAuditFieldsEmpty()
+    {
+        var ticket = OpenTicket();
+
+        Assert.Null(ticket.ResolvedBy);
+        Assert.Null(ticket.ClosedBy);
+        Assert.Null(ticket.LastModifiedAt);
+        Assert.Null(ticket.LastModifiedBy);
+    }
+
+    [Fact]
+    public void Rehydrate_RestoresAuditFields()
+    {
+        var modifiedAt = ResolvedAt.AddHours(3);
+
+        var ticket = Ticket.Rehydrate(
+            9,
+            "Subject",
+            TicketCategory.BugReport,
+            "Description",
+            TicketPriority.Normal,
+            TicketStatus.Closed,
+            null,
+            null,
+            "Ada",
+            ReportedAt,
+            ResolvedAt,
+            null,
+            3,
+            resolvedBy: "staff-a",
+            closedBy: "staff-b",
+            lastModifiedAt: modifiedAt,
+            lastModifiedBy: "staff-b");
+
+        Assert.Equal("staff-a", ticket.ResolvedBy);
+        Assert.Equal("staff-b", ticket.ClosedBy);
+        Assert.Equal(modifiedAt, ticket.LastModifiedAt);
+        Assert.Equal("staff-b", ticket.LastModifiedBy);
+    }
+
     private static Ticket OpenTicket()
     {
         var result = Ticket.Create(
@@ -334,7 +528,7 @@ public class TicketAggregateTests
     private static Ticket InProgressTicket()
     {
         var ticket = OpenTicket();
-        Assert.True(ticket.Assign("Ada").IsSuccess);
+        Assert.True(ticket.Assign("Ada", "staff-1").IsSuccess);
         ticket.ClearDomainEvents();
         return ticket;
     }
@@ -342,7 +536,7 @@ public class TicketAggregateTests
     private static Ticket ResolvedTicket()
     {
         var ticket = InProgressTicket();
-        Assert.True(ticket.Resolve(ResolvedAt).IsSuccess);
+        Assert.True(ticket.Resolve(ResolvedAt, "staff-1").IsSuccess);
         ticket.ClearDomainEvents();
         return ticket;
     }
@@ -350,7 +544,7 @@ public class TicketAggregateTests
     private static Ticket ClosedTicket()
     {
         var ticket = ResolvedTicket();
-        Assert.True(ticket.Close().IsSuccess);
+        Assert.True(ticket.Close("staff-1").IsSuccess);
         ticket.ClearDomainEvents();
         return ticket;
     }
