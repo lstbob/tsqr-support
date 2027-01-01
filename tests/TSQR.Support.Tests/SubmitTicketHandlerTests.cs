@@ -65,6 +65,7 @@ public class SubmitTicketHandlerTests
 
         var domainEvent = Assert.IsType<TicketCreatedDomainEvent>(
             Assert.Single(dispatcher.PostCommitEvents));
+        Assert.Equal(new TicketId(42), domainEvent.TicketId);
         Assert.Equal("Subject", domainEvent.Subject);
         Assert.Equal(TicketPriority.High, domainEvent.Priority);
         Assert.Equal(7, domainEvent.CommunityId);
@@ -81,5 +82,38 @@ public class SubmitTicketHandlerTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(TicketPriority.Normal, Assert.Single(repository.Added).Priority);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ValidInput_DispatchesCreatedEventWithSavedId()
+    {
+        var repository = new FakeTicketRepository { NextId = 42 };
+        var dispatcher = new RecordingDomainEventDispatcher();
+        var handler = new SubmitTicketHandler(repository, dispatcher);
+
+        var result = await handler.ExecuteAsync(new SubmitTicketCommand(
+            "Subject", (int)TicketCategory.BugReport, "Description", null, null, 1));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(42, result.Value);
+        var domainEvent = Assert.IsType<TicketCreatedDomainEvent>(
+            Assert.Single(dispatcher.PostCommitEvents));
+        Assert.Equal(new TicketId(result.Value), domainEvent.TicketId);
+        Assert.Equal(new TicketId(42), domainEvent.TicketId);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SaveFails_DispatchesNoCreatedEvent()
+    {
+        var repository = new FakeTicketRepository();
+        repository.UnitOfWork.FailOnSave = true;
+        var dispatcher = new RecordingDomainEventDispatcher();
+        var handler = new SubmitTicketHandler(repository, dispatcher);
+
+        await Record.ExceptionAsync(() => handler.ExecuteAsync(new SubmitTicketCommand(
+            "Subject", (int)TicketCategory.BugReport, "Description", null, null, 1)));
+
+        Assert.Empty(dispatcher.PostCommitEvents);
+        Assert.Empty(dispatcher.InTransactionEvents);
     }
 }
