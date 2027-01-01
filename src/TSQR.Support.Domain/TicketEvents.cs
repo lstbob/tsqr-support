@@ -1,6 +1,7 @@
 namespace TSQR.Support.Domain;
 
 public sealed record TicketCreatedDomainEvent(
+    TicketId TicketId,
     string Subject,
     TicketPriority Priority,
     int CommunityId) : DomainEvent;
