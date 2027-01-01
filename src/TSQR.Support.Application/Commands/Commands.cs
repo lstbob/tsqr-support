@@ -30,6 +30,9 @@ public sealed class SubmitTicketHandler(
 
         var ticket = createResult.Value;
         await tickets.AddAsync(ticket, ct);
+        var submitResult = ticket.Submit();
+        if (submitResult.IsFailure)
+            return submitResult.Error;
         await tickets.UnitOfWork.SaveChangesAsync(ct);
         await DomainEventDispatch.DispatchPostCommitAsync(ticket, dispatcher, ct);
         return ticket.Id.Value;
@@ -183,6 +186,9 @@ public sealed class SubmitContactHandler(
 
         var ticket = createResult.Value;
         await tickets.AddAsync(ticket, ct);
+        var submitResult = ticket.Submit();
+        if (submitResult.IsFailure)
+            return submitResult.Error;
         var messageId = await contactMessages.AddAsync(name, email, message, ticket.Id, ct);
         await tickets.UnitOfWork.SaveChangesAsync(ct);
         await DomainEventDispatch.DispatchPostCommitAsync(ticket, dispatcher, ct);

@@ -139,24 +139,23 @@ public sealed class Ticket : Entity<TicketId>, IAggregateRoot
             communityId,
             submitted: false);
 
-        var submitResult = ticket.Submit();
-        if (submitResult.IsFailure)
-            return submitResult.Error;
         return ticket;
     }
 
     /// <summary>
-    /// Marks a newly created ticket as submitted. A ticket can only be submitted once.
+    /// Marks a saved ticket as submitted and raises the created event. A ticket can only be submitted once.
     /// </summary>
     public Result Submit()
     {
         if (_submitted)
             return new ValidationError("Status", "Ticket has already been submitted.");
+        if (Id.Value <= 0)
+            return new ValidationError("Id", "Ticket must be saved before it is submitted.");
         if (Status != TicketStatus.Open)
             return new ValidationError("Status", "Only an open ticket can be submitted.");
 
         _submitted = true;
-        AddDomainEvent(new TicketCreatedDomainEvent(Subject, Priority, CommunityId));
+        AddDomainEvent(new TicketCreatedDomainEvent(Id, Subject, Priority, CommunityId));
         return Result.Success();
     }
 

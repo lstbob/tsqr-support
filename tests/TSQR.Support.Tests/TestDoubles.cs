@@ -71,9 +71,15 @@ internal sealed class FakeContactMessagesRepository : IContactMessagesRepository
 internal sealed class FakeUnitOfWork : IUnitOfWork
 {
     public int SaveCount { get; private set; }
+    public bool FailOnSave { get; set; }
 
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        if (FailOnSave)
+        {
+            throw new InvalidOperationException("Save failed.");
+        }
+
         SaveCount++;
         return Task.FromResult(1);
     }

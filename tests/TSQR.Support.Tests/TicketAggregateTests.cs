@@ -9,7 +9,7 @@ public class TicketAggregateTests
     private static readonly DateTime ResolvedAt = ReportedAt.AddHours(2);
 
     [Fact]
-    public void Create_ValidInput_StartsOpenAndRaisesCreatedEvent()
+    public void Create_ValidInput_RaisesNoEventAndIsNotSubmitted()
     {
         var memberId = Guid.NewGuid();
 
@@ -38,10 +38,36 @@ public class TicketAggregateTests
         Assert.Null(ticket.ResolvedAt);
         Assert.Equal(7, ticket.CommunityId);
 
+        Assert.Empty(ticket.DomainEvents);
+    }
+
+    [Fact]
+    public void Submit_AfterIdAssigned_RaisesCreatedEventWithTicketId()
+    {
+        var ticket = NewTicket();
+        ticket.SetAssignedId(new TicketId(17));
+
+        var result = ticket.Submit();
+
+        Assert.True(result.IsSuccess);
         var domainEvent = Assert.IsType<TicketCreatedDomainEvent>(Assert.Single(ticket.DomainEvents));
-        Assert.Equal("Printer is offline", domainEvent.Subject);
-        Assert.Equal(TicketPriority.High, domainEvent.Priority);
-        Assert.Equal(7, domainEvent.CommunityId);
+        Assert.Equal(new TicketId(17), domainEvent.TicketId);
+        Assert.Equal("Subject", domainEvent.Subject);
+        Assert.Equal(TicketPriority.Normal, domainEvent.Priority);
+        Assert.Equal(3, domainEvent.CommunityId);
+    }
+
+    [Fact]
+    public void Submit_WithoutAssignedId_ReturnsValidationErrorAndNoEvent()
+    {
+        var ticket = NewTicket();
+
+        var result = ticket.Submit();
+
+        Assert.True(result.IsFailure);
+        var error = Assert.IsType<ValidationError>(result.Error);
+        Assert.Equal("Id", error.Code);
+        Assert.Empty(ticket.DomainEvents);
     }
 
     [Theory]
@@ -112,7 +138,10 @@ public class TicketAggregateTests
     [Fact]
     public void Submit_SecondTime_ReturnsValidationError()
     {
-        var ticket = OpenTicket();
+        var ticket = NewTicket();
+        ticket.SetAssignedId(new TicketId(17));
+        Assert.True(ticket.Submit().IsSuccess);
+        ticket.ClearDomainEvents();
 
         var result = ticket.Submit();
 
@@ -509,6 +538,15 @@ public class TicketAggregateTests
 
     private static Ticket OpenTicket()
     {
+        var ticket = NewTicket();
+        ticket.SetAssignedId(new TicketId(17));
+        Assert.True(ticket.Submit().IsSuccess);
+        ticket.ClearDomainEvents();
+        return ticket;
+    }
+
+    private static Ticket NewTicket()
+    {
         var result = Ticket.Create(
             "Subject",
             TicketCategory.BugReport,
@@ -519,10 +557,7 @@ public class TicketAggregateTests
             3,
             ReportedAt);
         Assert.True(result.IsSuccess);
-        var ticket = result.Value;
-        ticket.SetAssignedId(new TicketId(17));
-        ticket.ClearDomainEvents();
-        return ticket;
+        return result.Value;
     }
 
     private static Ticket InProgressTicket()
