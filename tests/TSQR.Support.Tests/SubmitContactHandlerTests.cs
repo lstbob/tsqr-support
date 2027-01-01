@@ -61,6 +61,8 @@ public class SubmitContactHandlerTests
         Assert.Equal(1, tickets.UnitOfWork.SaveCount);
         var domainEvent = Assert.IsType<TicketCreatedDomainEvent>(
             Assert.Single(dispatcher.PostCommitEvents));
+        Assert.Equal(new TicketId(10), domainEvent.TicketId);
+        Assert.Equal(new TicketId(result.Value.TicketId), domainEvent.TicketId);
         Assert.Equal("Contact from Ada", domainEvent.Subject);
         Assert.Equal(6, domainEvent.CommunityId);
     }
